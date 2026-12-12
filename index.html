@@ -107,20 +107,22 @@
         <div class="sel-turn" id="selTurn">نعنع يختار</div>
       </div>
 
-      <div class="sel-body">
-        <div class="sel-preview" id="preview">
-          <div class="pv-frame">
-            <canvas id="pvcanvas" width="360" height="420"></canvas>
-            <div class="pv-tag" id="pvTag">١</div>
-          </div>
-          <div class="pv-name" id="pvName">نعنع</div>
-          <div class="pv-stats" id="pvStats"></div>
-          <div class="pv-moves" id="pvMoves"></div>
-        </div>
+      <div class="sel-rows">
+        <div class="sel-grid" id="selGridTop"></div>
 
-        <div class="sel-grid-wrap">
-          <div class="sel-grid" id="selGrid"></div>
-          <div class="sel-foot">
+        <div class="sel-mid">
+          <div class="sel-preview" id="preview">
+            <div class="pv-frame">
+              <canvas id="pvcanvas" width="360" height="420"></canvas>
+              <div class="pv-tag" id="pvTag">١</div>
+            </div>
+            <div class="pv-info">
+              <div class="pv-name" id="pvName">نعنع</div>
+              <div class="pv-stats" id="pvStats"></div>
+              <div class="pv-moves" id="pvMoves"></div>
+            </div>
+          </div>
+          <div class="sel-ctr">
             <div class="slots">
               <div class="slot p1" id="slot1"><span>لاعب ١</span><b>—</b></div>
               <div class="vs">VS</div>
@@ -132,6 +134,8 @@
             </div>
           </div>
         </div>
+
+        <div class="sel-grid" id="selGridBottom"></div>
       </div>
     </section>
 

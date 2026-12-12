@@ -1536,11 +1536,19 @@ class Match {
         ctx.imageSmoothingEnabled = false;
         ctx.scale(im.facing < 0 ? -f.k : f.k, f.k);
         const m = f.moves[im.move];
+        const fm = f.frames && f.frames[im.move];
         if (m) {
           const idx = Math.min(3, Math.floor(im.mt / (m.dur / 4000)) % 4);
           const dx = (m.dx && m.dx[idx]) || 0;
           ctx.filter = 'brightness(1.5) saturate(1.6) hue-rotate(295deg)';
-          ctx.drawImage(f.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
+          const fr = fm && fm.frames[Math.min(idx, fm.frames.length - 1)];
+          if (fr) {
+            // الشبح من فريمات الشخصية نفسها (الأطلس مش بتاع كل الشخصيات — زي نعنع الصغنن)
+            const sc = S * (fm.scale || 1) * (fm.fs || 1);
+            ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
+          } else {
+            ctx.drawImage(f.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
+          }
         }
         ctx.restore();
       }
@@ -1641,19 +1649,27 @@ function showScreen(name) {
 let previewRAF = 0, pvT = 0;
 
 function buildSelectGrid() {
-  const grid = $('#selGrid');
-  grid.innerHTML = '';
-  for (const id of Object.keys(ASSETS.roster)) {
+  // صفّين: ٥ فوق و ٥ تحت، والمسرح في النص للبريفيو
+  const top = $('#selGridTop'), bot = $('#selGridBottom');
+  top.innerHTML = ''; bot.innerHTML = '';
+  const ids = Object.keys(ASSETS.roster);
+  ids.forEach((id, i) => {
     const c = ASSETS.roster[id];
     const card = document.createElement('button');
     card.className = 'card';
     card.dataset.id = id;
-    card.innerHTML = `<span class="pick"></span><div class="pimg" style="background-image:url('${c.portrait}')"></div><b>${c.name}</b>`;
-    card.addEventListener('mouseenter', () => { UI.hover = id; updatePreview(); });
-    card.addEventListener('focus', () => { UI.hover = id; updatePreview(); });
+    const pic = c.selPortrait || c.portrait;      // بورتريه شاشة الاختيار (لو مش موجود نرجع للقديم)
+    card.innerHTML = `<span class="pick"></span><div class="pimg" style="background-image:url('${pic}')"></div><b>${c.name}</b>`;
+    const hoverOn = () => { UI.hover = id; markHover(); updatePreview(); };
+    card.addEventListener('mouseenter', hoverOn);
+    card.addEventListener('focus', hoverOn);
     card.addEventListener('click', () => pickChar(id));
-    grid.appendChild(card);
-  }
+    (i < 5 ? top : bot).appendChild(card);
+  });
+}
+
+function markHover() {
+  $$('#scr-select .card').forEach(card => card.classList.toggle('sel', card.dataset.id === UI.hover));
 }
 
 function pickChar(id) {
@@ -1681,7 +1697,7 @@ function pickChar(id) {
 }
 
 function renderSelect() {
-  $$('#selGrid .card').forEach(card => {
+  $$('#scr-select .card').forEach(card => {
     const id = card.dataset.id;
     card.classList.toggle('p1', UI.picks[0] === id);
     card.classList.toggle('p2', UI.picks[1] === id);
@@ -1737,12 +1753,21 @@ function startPreviewAnim(id) {
     const tt = pvT % dur;
     let acc = 0, idx = 0;
     for (let i = 0; i < m.frame_ms.length; i++) { acc += m.frame_ms[i] / 1000; if (tt < acc) { idx = i; break; } idx = i; }
-    const sc = (H * 0.80) / (def.h);
     const dx = (m.dx && m.dx[idx]) || 0;
     ctx.save();
     ctx.translate(W / 2, H - 38);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, idx * 256, m.row * 256, 256, 256, (-128 + dx) * sc, -252 * sc, 256 * sc, 256 * sc);
+    const setF = ASSETS.frames[id] && ASSETS.frames[id].idle;   // فريمات الشخصية نفسها (مش أطلس شخصية تانية)
+    if (setF && setF.frames.length) {
+      let acc2 = 0, i2 = 0;
+      for (let i = 0; i < setF.frame_ms.length; i++) { acc2 += setF.frame_ms[i] / 1000; if (tt < acc2) { i2 = i; break; } i2 = i; }
+      const fr = setF.frames[Math.min(i2, setF.frames.length - 1)];
+      const s = (H * 0.92) / fr.ay;
+      ctx.drawImage(fr.img, -fr.ax * s, -fr.ay * s, fr.w * s, fr.h * s);
+    } else {
+      const sc = (H * 0.80) / (def.h);
+      ctx.drawImage(img, idx * 256, m.row * 256, 256, 256, (-128 + dx) * sc, -252 * sc, 256 * sc, 256 * sc);
+    }
     ctx.restore();
     previewRAF = requestAnimationFrame(step);
   };
