@@ -38,7 +38,7 @@
       </div>
       <div id="combo1" class="combo"></div>
       <div id="combo2" class="combo"></div>
-      <button id="pausebtn" title="إيقاف">II</button>
+      <button id="pausebtn" class="pxicon" title="إيقاف" aria-label="إيقاف"></button>
     </div>
 
     <!-- TOUCH CONTROLS -->
@@ -59,11 +59,16 @@
 
     <!-- PAUSE -->
     <div id="pause" class="overlay hidden">
-      <div class="panel small">
-        <h2>وقفة</h2>
-        <button class="btn" data-pause="resume">كمّل</button>
-        <button class="btn ghost" data-pause="restart">من الأول</button>
-        <button class="btn ghost" data-pause="menu">القائمة</button>
+      <div class="panel small pxpanel pause-panel">
+        <h2 class="pause-title">وقفة</h2>
+        <button class="btn px primary" data-pause="resume">استكمال</button>
+        <button class="btn px" data-pause="restart">إعادة</button>
+        <button class="btn px" data-pause="settings">إعدادات</button>
+        <button class="btn px" data-pause="menu">خروج</button>
+        <div class="pause-vol">
+          <span>الصوت</span>
+          <input class="pxvol" type="range" id="pauseVol" min="0" max="100" step="5" aria-label="مستوى الصوت">
+        </div>
       </div>
     </div>
   </div>
@@ -88,9 +93,9 @@
           <div class="tagline">١٠ شخصيات · ١٢ حركة · لاعبين على نفس الجهاز</div>
         </div>
         <nav class="menu-btns">
-          <button class="btn big" id="btn-play">العب</button>
-          <button class="btn" id="btn-settings">إعدادات</button>
-          <button class="btn" id="btn-help">مساعدة</button>
+          <button class="btn big px primary" id="btn-play">العب</button>
+          <button class="btn px" id="btn-settings">إعدادات</button>
+          <button class="btn px" id="btn-help">مساعدة</button>
         </nav>
         <div class="menu-foot">اضغط على أي حاجة عشان تبدأ</div>
       </div>

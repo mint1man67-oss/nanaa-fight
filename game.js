@@ -1835,7 +1835,10 @@ function bindSettingsUI() {
   buildStagePicker();
   const vol = $('#setVol');
   vol.value = Math.round(SETTINGS.volume * 100);
-  vol.addEventListener('input', () => { SETTINGS.volume = vol.value / 100; saveSettings(); applySettings(); });
+  vol.addEventListener('input', () => {
+    SETTINGS.volume = vol.value / 100; saveSettings(); applySettings();
+    const pv = $('#pauseVol'); if (pv) pv.value = vol.value;
+  });
 }
 
 /* ---------- الإدخال ---------- */
@@ -1967,6 +1970,8 @@ function onMatchOver(m) {
 function togglePause() {
   if (UI.screen !== 'fight' || !match) return;
   match.paused = !match.paused;
+  const pv = $('#pauseVol');
+  if (pv) pv.value = Math.round(SETTINGS.volume * 100);
   $('#pause').classList.toggle('hidden', !match.paused);
 }
 
@@ -2097,7 +2102,14 @@ async function boot() {
   $('#btn-play').addEventListener('click', () => { SFX.play('confirm'); UI.picks = [null, null]; UI.turn = 0; showScreen('select'); });
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
   $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });
-  $$('[data-nav]').forEach(b => b.addEventListener('click', () => { SFX.play('ui'); showScreen(b.dataset.nav); }));
+  $$('[data-nav]').forEach(b => b.addEventListener('click', () => {
+    SFX.play('ui');
+    const to = b.dataset.nav;
+    if (to === 'menu' && UI.settingsFrom === 'pause') {   // الإعدادات اللي اتفتحت من الوقفة ترجع للوقفة
+      UI.settingsFrom = null; showScreen('fight'); $('#pause').classList.remove('hidden'); return;
+    }
+    showScreen(to);
+  }));
   $$('.mode').forEach(b => b.addEventListener('click', () => {
     UI.mode = b.dataset.mode;
     $$('.mode').forEach(x => x.classList.toggle('active', x === b));
@@ -2117,10 +2129,20 @@ async function boot() {
   $('#pausebtn').addEventListener('click', togglePause);
   $$('[data-pause]').forEach(b => b.addEventListener('click', () => {
     const a = b.dataset.pause;
+    SFX.play('ui');
     if (a === 'resume') togglePause();
     if (a === 'restart') { togglePause(); startMatch(); }
+    if (a === 'settings') { UI.settingsFrom = 'pause'; $('#pause').classList.add('hidden'); showScreen('settings'); }
     if (a === 'menu') { match = null; $('#pause').classList.add('hidden'); showScreen('menu'); }
   }));
+  const pv = $('#pauseVol');
+  if (pv) {
+    pv.value = Math.round(SETTINGS.volume * 100);
+    pv.addEventListener('input', () => {
+      SETTINGS.volume = pv.value / 100; saveSettings(); applySettings();
+      const sv = $('#setVol'); if (sv) sv.value = pv.value;
+    });
+  }
   bindTouch();
 
   // حماية: أي تفاعل يشغّل الصوت
