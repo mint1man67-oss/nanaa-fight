@@ -91,5 +91,12 @@
  "voice-roma-dmg": "assets/audio/voices/roma-dmg.mp3",
  "voice-saiko-dmg": "assets/audio/voices/saiko-dmg.mp3",
  "voice-seif-dmg": "assets/audio/voices/seif-dmg.mp3",
- "voice-ziad-dmg": "assets/audio/voices/ziad-dmg.mp3"
+ "voice-ziad-dmg": "assets/audio/voices/ziad-dmg.mp3",
+ "voice-nanaa-small-select": "assets/audio/voices/nanaa-small-select.mp3",
+ "voice-nanaa-small-hit": [
+  "assets/audio/voices/nanaa-small-hit.mp3"
+ ],
+ "voice-nanaa-small-win": "assets/audio/voices/nanaa-small-win.mp3",
+ "voice-nanaa-small-ult": "assets/audio/voices/nanaa-small-ult.mp3",
+ "voice-nanaa-small-dmg": "assets/audio/voices/nanaa-small-dmg.mp3"
 }
