@@ -1556,7 +1556,7 @@ class Match {
         if (m) {
           const idx = Math.min(3, Math.floor(im.mt / (m.dur / 4000)) % 4);
           const dx = (m.dx && m.dx[idx]) || 0;
-          ctx.filter = 'brightness(1.5) saturate(1.6) hue-rotate(295deg)';
+          ctx.filter = 'brightness(1.08)';   // نسخة باهتة من الشخصية نفسه، مفيش تغيير لون
           const fr = fm && fm.frames[Math.min(idx, fm.frames.length - 1)];
           if (fr) {
             // الشبح من فريمات الشخصية نفسها (الأطلس مش بتاع كل الشخصيات — زي نعنع الصغنن)
