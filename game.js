@@ -491,7 +491,10 @@ class Fighter {
     this.vx = 0;
     SFX.play(a.sfx);
     if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.45 });   // صرخة الالتميت (واطية)
-    if (a.ult && match) match.startScene(this, this.id === 'fox' ? 'truck' : (this.id === 'ahmed' ? 'mirror' : null));
+    if (a.ult && match) {
+      if (this.id === 'fox') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.9, kind: 'truck' };   // العربية بعد الحركة، مش معاها
+      else match.startScene(this, this.id === 'ahmed' ? 'mirror' : null);
+    }
     return true;
   }
 
@@ -565,6 +568,7 @@ class Fighter {
     if (this.atkCD > 0) this.atkCD = Math.max(0, this.atkCD - dt);
     if (this.dmgVoiceCD > 0) this.dmgVoiceCD = Math.max(0, this.dmgVoiceCD - dt);
     if (this.downT > 0) this.downT = Math.max(0, this.downT - dt);
+    if (this.sceneDelay) { this.sceneDelay.t -= dt; if (this.sceneDelay.t <= 0) { const kk = this.sceneDelay.kind; this.sceneDelay = null; if (match) match.startScene(this, kk); } }
     if (this.carT > 0) this.carT = Math.max(0, this.carT - dt);
     if (this.invuln > 0) this.invuln -= dt;
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
@@ -606,7 +610,8 @@ class Fighter {
           a.fired = true;
           if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
         }
-        if (!a.data.projectile && !a.hit && p >= a.data.win[0] && p <= a.data.win[1]) {
+        const truckUlt = a.data.ult && this.id === 'fox';   // التميت بتاع فوكس ضرره من العربية بس
+        if (!a.data.projectile && !truckUlt && !a.hit && p >= a.data.win[0] && p <= a.data.win[1]) {
           const hb = this.attackBox(a.data);
           const hu = opp.hurtbox();
           if (rectHit(hb, hu)) {
@@ -850,9 +855,17 @@ function drawStage(ctx, t, stage) {
   const img = stage && ASSETS.stageImgs[stage.id];
   if (!img) return drawArena(ctx, t);
   // تغطية الشاشة مع الحفاظ على النسب
-  const sc = Math.max(VW / img.width, VH / img.height);
+  let sc, oy;
+  if (stage.ground) {
+    // خط الأرض اللي في الصورة بيتظبط على خط أرض اللعبة (GROUND)
+    sc = Math.max(VW / img.width, GROUND / stage.ground);
+    oy = GROUND - stage.ground * sc;
+  } else {
+    sc = Math.max(VW / img.width, VH / img.height);
+    oy = VH - img.height * sc;
+  }
   const w = img.width * sc, h = img.height * sc;
-  ctx.drawImage(img, (VW - w) / 2, VH - h, w, h);
+  ctx.drawImage(img, (VW - w) / 2, oy, w, h);
   // جو
   const warm = ctx.createRadialGradient(VW / 2, GROUND - 120, 60, VW / 2, GROUND - 60, VW * 0.7);
   warm.addColorStop(0, 'rgba(255,190,110,.10)');
@@ -1246,14 +1259,14 @@ class Match {
     if (!PROPS.ready || !kind) return;
     if (kind === 'truck' && !PROPS.truckRam.length) return;
     if (kind === 'mirror' && !PROPS.mirror.length) return;
-    this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: kind === 'truck' ? 0.95 : 1.9, hit: false });
+    this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: kind === 'truck' ? 1.15 : 1.9, hit: false });
   }
   updateScenes(dt) {
     for (const sc of this.scenes) {
       sc.t += dt;
       const k = sc.t / sc.dur;
       if (sc.kind === 'truck') {
-        if (!sc.hit && k > 0.5) {
+        if (!sc.hit && k >= 0.45) {
           sc.hit = true;
           const f = sc.owner, o = sc.target;
           if (o && o.state !== 'ko') {
@@ -1281,16 +1294,19 @@ class Match {
       if (sc.kind === 'truck') {
         if (!front) continue;
         const f = sc.owner, o = sc.target;
-        const im = PROPS.truckRam[Math.min(PROPS.truckRam.length - 1, Math.floor(k * PROPS.truckRam.length))];
+        const fi = k < 0.24 ? 0 : (k < 0.45 ? 1 : (k < 0.62 ? 2 : 3));   // جاي / جاي / خبطة / عدّى
+        const im = PROPS.truckRam[Math.min(fi, PROPS.truckRam.length - 1)];
         if (!im) continue;
         const h = 440, w = h * im.width / im.height;
-        // العربية بتيجي من ورا الخصم (بره الشاشة) و وشها في اتجاه الضربة
-        const x0 = f.x + f.facing * 950, x1 = (o ? o.x : f.x + f.facing * 300) + f.facing * (w / 2 - 100);
-        const x = lerp(x0, x1, clamp(k / 0.6, 0, 1));
+        // مسار واحد متصل: تيجي من بره الشاشة → تخبط الخصم → تكمّل و تخرج
+        const tx = o ? o.x : f.x + f.facing * 300;
+        const kHit = 0.45;
+        const xStart = f.x + f.facing * 1050, xHit = tx + f.facing * (w / 2 - 100), xEnd = tx - f.facing * 1250;
+        const x = k <= kHit ? lerp(xStart, xHit, k / kHit) : lerp(xHit, xEnd, (k - kHit) / (1 - kHit));
         ctx.save();
         ctx.translate(x, GROUND + 6);
         ctx.scale(f.facing > 0 ? 1 : -1, 1);   // وش العربية شمال في الأصل
-        ctx.globalAlpha = k > 0.86 ? clamp((1 - k) / 0.14, 0, 1) : 1;
+        ctx.globalAlpha = k > 0.9 ? clamp((1 - k) / 0.1, 0, 1) : 1;
         ctx.drawImage(im, -w / 2, -h, w, h);
         ctx.restore();
       } else if (sc.kind === 'mirror') {

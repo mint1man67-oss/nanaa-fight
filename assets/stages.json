@@ -10,5 +10,23 @@
   "name": "قهوة بلدي — زاوية تانية",
   "image": "assets/stages/cafe-corner.webp",
   "ground": 600
+ },
+ {
+  "id": "stage-1-street",
+  "name": "شارع الحواري بالليل",
+  "image": "assets/stages/stage-1-street.webp",
+  "ground": 667
+ },
+ {
+  "id": "stage-2-roof",
+  "name": "سطح العمارة وقت الغروب",
+  "image": "assets/stages/stage-2-roof.webp",
+  "ground": 638
+ },
+ {
+  "id": "stage-3-cafe",
+  "name": "قهوة بلدي من جوّه",
+  "image": "assets/stages/stage-3-cafe.webp",
+  "ground": 655
  }
 ]
