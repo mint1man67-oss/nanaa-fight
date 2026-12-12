@@ -623,6 +623,8 @@ async function loadAssets(onProgress) {
     j('assets/roster.json', 'roster'), j('assets/reg.json', 'reg'),
     j('assets/cats.json', 'cats'), j('assets/stages.json', 'stages').catch(() => [])]);
   ASSETS.roster = roster; ASSETS.reg = reg; ASSETS.cats = cats; ASSETS.stages = stages || [];
+  // توحيد الطول: كل الشخصيات بتترسم بنفس طول الأطول (نعنع) بتكبير nearest-neighbor
+  ASSETS.maxH = Math.max(...Object.values(roster).map(c => c.h || 0));
   const ids = Object.keys(roster);
   let done = 0;
   const total = ids.length + 1;
@@ -686,8 +688,9 @@ class Fighter {
     this.onGround = true;
     this.isCPU = !!opts.isCPU;
     this.ai = opts.ai || null;
-    this.bodyH = def.h * S * 0.94;
-    this.halfW = 56;
+    this.k = (ASSETS.maxH || def.h) / def.h;   // معامل تكبير لتوحيد الطول
+    this.bodyH = (ASSETS.maxH || def.h) * S * 0.94;
+    this.halfW = 56 * this.k;
     this.state = 'idle';       // idle | walk | jump | attack | hit | block | dash | ko | win | intro
     this.move = 'idle';
     this.mt = 0;
@@ -743,7 +746,8 @@ class Fighter {
     ctx.globalAlpha *= alpha;
     if (this.flash > 0) ctx.filter = `brightness(${1 + this.flash * 2.4}) saturate(${1 - this.flash * 0.8})`;
     ctx.translate(this.x, this.y);
-    if (this.facing < 0) ctx.scale(-1, 1);
+    ctx.imageSmoothingEnabled = false;      // بكسل حاد بدون تبهيج
+    ctx.scale(this.facing < 0 ? -this.k : this.k, this.k);
     ctx.drawImage(this.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -256 * S, 256 * S, 256 * S);
     ctx.restore();
   }
@@ -1506,7 +1510,8 @@ class Match {
         ctx.save();
         ctx.globalAlpha = (im.life / 0.22) * 0.5;
         ctx.translate(im.x, im.y);
-        if (im.facing < 0) ctx.scale(-1, 1);
+        ctx.imageSmoothingEnabled = false;
+        ctx.scale(im.facing < 0 ? -f.k : f.k, f.k);
         const m = f.moves[im.move];
         if (m) {
           const idx = Math.min(3, Math.floor(im.mt / (m.dur / 4000)) % 4);
@@ -1654,7 +1659,7 @@ function updatePreview() {
   const c = ASSETS.roster[id];
   $('#pvName').textContent = c.name;
   $('#pvTag').textContent = UI.picks[0] === id ? 'لاعب ١' : UI.picks[1] === id ? 'لاعب ٢' : 'استعراض';
-  $('#pvStats').innerHTML = `<span>الطول ${c.h}</span><span>١٢ حركة</span>`;
+  $('#pvStats').innerHTML = `<span>الطول ${ASSETS.maxH || c.h}</span><span>١٢ حركة</span>`;
   const moves = ASSETS.reg[id];
   $('#pvMoves').innerHTML = Object.keys(moves).map(k => `<span>${MOVE_AR[k] || k}</span>`).join('');
   startPreviewAnim(id);
@@ -1691,6 +1696,7 @@ function startPreviewAnim(id) {
     const dx = (m.dx && m.dx[idx]) || 0;
     ctx.save();
     ctx.translate(W / 2, H - 38);
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, idx * 256, m.row * 256, 256, 256, (-128 + dx) * sc, -256 * sc, 256 * sc, 256 * sc);
     ctx.restore();
     previewRAF = requestAnimationFrame(step);
