@@ -324,6 +324,7 @@ class Fighter {
     this.invuln = 0;
     this.dashCD = 0;
     this.atkCD = 0;        // كولداون الضرب: مفيش سبام
+    this.dmgVoiceCD = 0;   // كولداون صوت الضرر
     this.flash = 0;
     this.combo = 0;
     this.comboTimer = 0;
@@ -467,6 +468,7 @@ class Fighter {
         return dmg;                                        // الضرر بيمشي، لكن الحركة بتكمل
       }
     }
+    if (this.dmgVoiceCD <= 0) { this.dmgVoiceCD = 0.6; SFX.play('voice-' + this.id + '-dmg', { gain: 0.75 }); }
     this.hitstun = a.hitstun;
     this.queued.length = 0;                                // مفيش بافر بيطلع بعد الضربة
     this.state = 'hit';
@@ -499,6 +501,7 @@ class Fighter {
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 5);
     if (this.dashCD > 0) this.dashCD -= dt;
     if (this.atkCD > 0) this.atkCD = Math.max(0, this.atkCD - dt);
+    if (this.dmgVoiceCD > 0) this.dmgVoiceCD = Math.max(0, this.dmgVoiceCD - dt);
     if (this.invuln > 0) this.invuln -= dt;
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
 
