@@ -1731,6 +1731,7 @@ function showScreen(name) {
   $('#hud').classList.toggle('hidden', name !== 'fight');
   $('#touch').classList.toggle('hidden', !(name === 'fight' && TOUCH));
   $('#pause').classList.add('hidden');
+  if (name === 'settings') Object.values(UI.syncSegs || {}).forEach(f => { try { f(); } catch (e) { } });
   if (name === 'menu') MUSIC.play('menu');
   if (name === 'select') { MUSIC.play('menu'); renderSelect(); }
 }
@@ -1865,14 +1866,16 @@ function startPreviewAnim(id) {
 }
 
 /* ---------- الإعدادات ---------- */
+UI.syncSegs = {};
 function bindSeg(sel, key, cast = v => v) {
   const box = $(sel);
-  const sync = () => $$('button', box).forEach(b => b.classList.toggle('on', String(SETTINGS[key]) === b.dataset.v));
+  const sync = () => $$('button', box).forEach(b => b.classList.toggle('on', cast(b.dataset.v) === SETTINGS[key]));   // مقارنة بالقيمة بعد التحويل (صح للصح/غلط و للأرقام)
   $$('button', box).forEach(b => b.addEventListener('click', () => {
     SETTINGS[key] = cast(b.dataset.v);
     saveSettings(); applySettings(); sync(); SFX.play('ui');
   }));
   sync();
+  UI.syncSegs[key] = sync;
   return sync;
 }
 function buildStagePicker() {
@@ -2086,7 +2089,15 @@ function updateHUD() {
   pips(match.wins[1], $('#pips2'));
   const c1 = $('#combo1'), c2 = $('#combo2');
   const showCombo = (el, f) => {
-    if (f.combo >= 2) { el.textContent = '×' + f.combo; el.classList.add('show'); }
+    if (f.combo >= 2) {
+      if (el.dataset.n !== String(f.combo)) {
+        el.dataset.n = String(f.combo);
+        el.textContent = '×' + f.combo;
+        el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+        SFX.play('combo' + Math.min(f.combo, 6));
+      }
+      el.classList.add('show');
+    }
     else el.classList.remove('show');
   };
   showCombo(c1, p1); showCombo(c2, p2);
@@ -2212,6 +2223,16 @@ async function boot() {
   $('#btnChangeChar').addEventListener('click', () => { SFX.play('ui'); UI.picks = [null, null]; UI.turn = 0; showScreen('select'); });
   $('#btnToMenu').addEventListener('click', () => { SFX.play('ui'); match = null; showScreen('menu'); });
   $('#pausebtn').addEventListener('click', togglePause);
+  const mb = $('#musicbtn');
+  const syncMusicBtn = () => { if (mb) mb.classList.toggle('off', !SETTINGS.music); };
+  if (mb) {
+    syncMusicBtn();
+    mb.addEventListener('click', () => {
+      SETTINGS.music = !SETTINGS.music; saveSettings(); applySettings(); syncMusicBtn();
+      if (UI.syncSegs && UI.syncSegs.music) UI.syncSegs.music();
+      SFX.play('ui');
+    });
+  }
   $$('[data-pause]').forEach(b => b.addEventListener('click', () => {
     const a = b.dataset.pause;
     SFX.play('ui');

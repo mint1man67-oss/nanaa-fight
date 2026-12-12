@@ -43,7 +43,7 @@ html,body{margin:0;height:100%;background:#07030c;color:#fff;font-family:'Cairo'
 @keyframes mpulse{to{box-shadow:0 0 16px rgba(255,183,3,1)}}
 .timer{flex:0 0 auto;font-family:'Lalezar',sans-serif;font-size:clamp(20px,3.1vw,44px);line-height:1;color:#fff;text-shadow:0 3px 0 #4a1030,0 0 18px rgba(255,80,160,.8);padding:0 .35em;min-width:2.2em;text-align:center}
 #pausebtn{position:absolute;top:1.2%;left:50%;transform:translateX(-50%) translateY(165%);pointer-events:auto}
-.combo{position:absolute;top:22%;font-family:'Lalezar',sans-serif;font-size:clamp(14px,2vw,28px);color:var(--gold);text-shadow:0 3px 0 #6a1b3d,0 0 16px rgba(255,180,60,.8);opacity:0;transform:scale(.6);transition:opacity .18s,transform .18s;pointer-events:none}
+.combo{position:absolute;top:17%;font-family:'Lalezar',sans-serif;font-size:clamp(22px,3.4vw,52px);color:var(--gold);text-shadow:0 3px 0 #6a1b3d,0 0 16px rgba(255,180,60,.8);opacity:0;transform:scale(.6);transition:opacity .18s,transform .18s;pointer-events:none}
 .combo.show{opacity:1;transform:scale(1)}
 #combo1{left:6%}
 #combo2{right:6%}
@@ -198,6 +198,8 @@ kbd{font-family:'Cairo',sans-serif;font-weight:800;font-size:.92em;background:#2
 .pxicon{width:clamp(30px,3vw,44px);height:clamp(30px,3vw,44px);border:0;padding:0;border-radius:0;cursor:pointer;
   background:url('assets/ui/pause.png') center/100% 100% no-repeat;image-rendering:pixelated}
 .pxicon:hover{filter:brightness(1.15)}
+#musicbtn{background-image:url('assets/ui/music-on.png');margin-inline-end:.35em}
+#musicbtn.off{background-image:url('assets/ui/music-off.png')}
 .pxvol{-webkit-appearance:none;appearance:none;height:18px;background:url('assets/ui/slider-track.png') repeat-x center/8px 18px;outline:0;cursor:pointer}
 .pxvol::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:22px;border:0;background:url('assets/ui/slider-thumb.png') center/100% 100% no-repeat;image-rendering:pixelated}
 .pxvol::-moz-range-thumb{width:18px;height:22px;border:0;border-radius:0;background:url('assets/ui/slider-thumb.png') center/100% 100% no-repeat}
@@ -259,3 +261,7 @@ body.portrait #rotatehint{display:none}
 #rotateover .rot-tx{font-family:'Cairo',sans-serif;font-weight:900;font-size:clamp(16px,4.2vw,26px);line-height:1.6}
 #rotateover .rot-tx span{font-weight:700;font-size:clamp(12px,3vw,18px);color:#c9a8e6}
 @keyframes rotSpin{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
+
+/* كومبو: يكبر و يترعش مع كل هيتة */
+.combo.pop{animation:comboPop .26s ease-out}
+@keyframes comboPop{0%{transform:scale(1.55) rotate(-4deg)}55%{transform:scale(.94) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
