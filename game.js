@@ -1241,6 +1241,7 @@ class Match {
     spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
     spawnRing(cx, cy, data.ult ? '255,140,60' : '255,209,102', 8, data.ult ? 190 : 100, data.ult ? 0.45 : 0.28);
     SFX.play(data.ult ? 'ultimate' : 'hit');
+    if (data.ult || data.heavy) SFX.play('voice-' + attacker.id + '-hit', { gain: 0.7 });   // صوت الشخصية مع الضربة التقيلة بس
     if (!silentDmg && dmg) spawnFloat(target.x + rnd(-30, 30), target.y - target.bodyH - 20 - rnd(0, 30), String(Math.round(dmg)), data.ult ? '#ff8a3d' : '#ffd166');
     if (data.ult) { this.koFlash = 0.35; }
   }
@@ -1259,7 +1260,7 @@ class Match {
     if (winner === 'p1') this.wins[0]++; else if (winner === 'p2') this.wins[1]++;
     const w = winner === 'p1' ? this.p1 : winner === 'p2' ? this.p2 : null;
     const l = winner === 'p1' ? this.p2 : winner === 'p2' ? this.p1 : null;
-    if (w) { w.celebrate(); SFX.play('win'); }
+    if (w) { w.celebrate(); SFX.play('win'); SFX.play('voice-' + w.id + '-win'); }
     this.announce(winner === 'draw' ? 'تعادل' : (w ? `${w.name} كسب الجولة` : 'خلص الوقت'), 1.8);
   }
 
@@ -1476,6 +1477,7 @@ function buildSelectGrid() {
 
 function pickChar(id) {
   SFX.play('select');
+  SFX.play('voice-' + id + '-select');      // صوت الشخصية لما تختارها
   UI.hover = id;
   if (UI.picks[0] && UI.picks[1]) { UI.picks = [null, null]; UI.turn = 0; }
   UI.picks[UI.turn] = id;
@@ -1903,5 +1905,5 @@ async function boot() {
   document.addEventListener('pointerdown', () => { if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume(); }, { passive: true });
 }
 
-window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW };
+window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX };
 boot();
