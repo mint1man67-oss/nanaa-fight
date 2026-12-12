@@ -1,0 +1,14 @@
+[
+ {
+  "id": "cafe-main",
+  "name": "قهوة بلدي",
+  "image": "assets/stages/cafe-main.webp",
+  "ground": 600
+ },
+ {
+  "id": "cafe-corner",
+  "name": "قهوة بلدي — زاوية تانية",
+  "image": "assets/stages/cafe-corner.webp",
+  "ground": 600
+ }
+]

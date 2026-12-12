@@ -1,0 +1,8 @@
+{
+  "_comment": "ملفات أصوات الضربات و المؤثرات. أي اسم هنا بيتشغل تلقائياً بدل الصوت المصنوع في الكود. لو الاسم مش موجود أو الملف ناقص، اللعبة بتكمل بالصوت المصنوع.",
+  "_names": [
+    "punch1", "punch2", "punch3", "special1", "special2", "ultimate",
+    "hit", "block", "ko", "jump", "land", "dash", "cat",
+    "select", "confirm", "ui", "round", "win"
+  ]
+}

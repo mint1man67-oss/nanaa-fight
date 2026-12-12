@@ -1,0 +1,1757 @@
+'use strict';
+/* ==========================================================================
+   قتال الشلة — لعبة قتال ٢د على المتصفح
+   شخصيات الشلة: ١٠ شخصيات × ١٢ حركة (أطلس ٤×١٢، خانة ٢٥٦، ارتكاز ١٢٨،٢٥٦)
+   ========================================================================== */
+
+const VW = 1280, VH = 720, GROUND = 600;
+const S = 1.55;                 // مقياس رسم الشخصية
+const FPS = 60, STEP = 1 / FPS;
+const GRAV = 2600;
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+const pick = a => a[(Math.random() * a.length) | 0];
+
+/* ==========================================================================
+   1) الصوت — كل المؤثرات بتتشغل من مكان واحد
+   ========================================================================== */
+
+const SFX = {
+  ctx: null, master: null, buffers: {}, manifest: {}, ready: false,
+  enabled: true, volume: 0.8,
+
+  boot() {
+    if (this.ctx) return this.ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.enabled ? this.volume : 0;
+    this.master.connect(this.ctx.destination);
+    return this.ctx;
+  },
+
+  /* ملفات المؤثرات بتتحط في audio/sfx/ و تتسجل في audio/sfx/index.json
+     أي اسم مش موجود بيتشغل بصوت مصنوع في الكود، فمفيش حاجة بتقع. */
+  async loadManifest() {
+    if (window.__INLINE) { this.ready = true; return; }
+    try {
+      const r = await fetch('audio/sfx/index.json', { cache: 'no-cache' });
+      if (r.ok) this.manifest = await r.json();
+    } catch (e) { this.manifest = {}; }
+    this.ready = true;
+    // حمّل اللي موجود في الخلفية
+    for (const [name, url] of Object.entries(this.manifest)) this.preload(name, url);
+  },
+
+  async preload(name, url) {
+    if (!this.ctx || this.buffers[name]) return;
+    try {
+      const buf = await fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject());
+      this.buffers[name] = await this.ctx.decodeAudioData(buf);
+    } catch (e) { /* مفيش ملف: هيشتغل الصوت المصنوع */ }
+  },
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master) this.master.gain.value = this.enabled ? v : 0;
+  },
+  setEnabled(on) {
+    this.enabled = on;
+    if (this.master) this.master.gain.value = on ? this.volume : 0;
+  },
+
+  /* نقطة التشغيل الوحيدة: SFX.play('punch1') */
+  play(name, opt = {}) {
+    if (!this.enabled) return;
+    const ctx = this.boot();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const buf = this.buffers[name];
+    if (buf) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = opt.gain ?? 0.9;
+      if (opt.rate) src.playbackRate.value = opt.rate;
+      src.connect(g).connect(this.master);
+      src.start();
+      return;
+    }
+    this.synth(name, opt);
+  },
+
+  /* ---------- أصوات مصنوعة في الكود (بديل مؤقت لحد ما تتحط الملفات) ---------- */
+  noise(dur, when = 0) {
+    const ctx = this.ctx, n = Math.floor(ctx.sampleRate * dur);
+    const b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = ctx.createBufferSource(); src.buffer = b;
+    src.connect(this.master); src.start(ctx.currentTime + when);
+    return src;
+  },
+
+  synth(name, opt = {}) {
+    const ctx = this.ctx, t = ctx.currentTime, g = this.master;
+    const tone = (type, f0, f1, dur, vol, when = 0) => {
+      const o = ctx.createOscillator(), gg = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t + when);
+      if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + when + dur);
+      gg.gain.setValueAtTime(0, t + when);
+      gg.gain.linearRampToValueAtTime(vol, t + when + 0.008);
+      gg.gain.exponentialRampToValueAtTime(0.0008, t + when + dur);
+      o.connect(gg).connect(g); o.start(t + when); o.stop(t + when + dur + 0.02);
+    };
+    const hit = (f0, f1, dur, vol, nvol) => {
+      tone('sine', f0, f1, dur, vol);
+      const src = this.noise(dur * 0.8);
+      const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 2600;
+      src.disconnect(); src.connect(bp).connect(g);
+      const gg = ctx.createGain(); gg.gain.value = nvol; bp.disconnect(); bp.connect(gg).connect(g);
+    };
+    switch (name) {
+      case 'punch1': case 'punch2': hit(210, 70, 0.14, 0.5, 0.35); break;
+      case 'punch3': hit(170, 50, 0.2, 0.6, 0.45); break;
+      case 'special1': tone('sawtooth', 700, 180, 0.22, 0.28); hit(190, 60, 0.2, 0.4, 0.3); break;
+      case 'special2': tone('triangle', 900, 1400, 0.1, 0.2); tone('triangle', 1400, 700, 0.16, 0.16, 0.06); break;
+      case 'ultimate': tone('sawtooth', 120, 900, 0.5, 0.3); hit(120, 40, 0.45, 0.6, 0.5); break;
+      case 'hit': hit(240, 60, 0.16, 0.55, 0.4); break;
+      case 'block': tone('square', 1200, 900, 0.09, 0.18); break;
+      case 'jump': tone('sine', 380, 620, 0.1, 0.12); break;
+      case 'land': hit(120, 50, 0.12, 0.25, 0.2); break;
+      case 'dash': this.noise(0.18); break;
+      case 'ko': tone('sawtooth', 300, 40, 0.9, 0.4); hit(90, 30, 0.7, 0.5, 0.5); break;
+      case 'select': tone('square', 620, 780, 0.06, 0.12); break;
+      case 'confirm': tone('square', 520, 900, 0.1, 0.15); tone('square', 900, 1200, 0.1, 0.12, 0.08); break;
+      case 'round': tone('square', 700, 700, 0.12, 0.18); tone('square', 1050, 1050, 0.18, 0.16, 0.14); break;
+      case 'cat': tone('sine', 700, 1100, 0.08, 0.18); tone('sine', 1100, 600, 0.14, 0.15, 0.07); break;
+      case 'win': [0, 0.12, 0.24, 0.4].forEach((d, i) => tone('square', [523, 659, 784, 1046][i], [523, 659, 784, 1046][i], 0.18, 0.14, d)); break;
+      case 'ui': tone('square', 480, 620, 0.05, 0.1); break;
+      default: tone('sine', 440, 440, 0.06, 0.08);
+    }
+  }
+};
+
+/* ---------- الموسيقى ---------- */
+const MUSIC = {
+  tracks: {}, cur: null, enabled: true, volume: 0.42,
+  init() {
+    const mk = (name, src) => {
+      const a = new Audio(src);
+      a.loop = true; a.preload = 'auto'; a.volume = 0;
+      a.addEventListener('error', () => { });
+      this.tracks[name] = a;
+      return a;
+    };
+    const IN = window.__INLINE || {};
+    mk('menu', (IN.music && IN.music.menu) || 'audio/music/menu.mp3');
+    mk('fight', (IN.music && IN.music.fight) || 'audio/music/fight.mp3');
+  },
+  play(name) {
+    if (this.cur === name) return;
+    const next = this.tracks[name];
+    if (!next) return;
+    Object.entries(this.tracks).forEach(([k, a]) => { if (k !== name) fade(a, 0, 0.5); });
+    this.cur = name;
+    if (!this.enabled) { next.volume = 0; return; }
+    next.volume = 0;
+    const p = next.play();
+    if (p && p.catch) p.catch(() => { });
+    fade(next, this.volume, 0.9);
+  },
+  stop() {
+    Object.values(this.tracks).forEach(a => fade(a, 0, 0.4));
+    this.cur = null;
+  },
+  setEnabled(on) {
+    this.enabled = on;
+    const a = this.cur && this.tracks[this.cur];
+    if (!a) return;
+    if (on) { const p = a.play(); if (p && p.catch) p.catch(() => { }); fade(a, this.volume, 0.4); }
+    else fade(a, 0, 0.3);
+  },
+  setVolume(v) {
+    this.volume = v;
+    const a = this.cur && this.tracks[this.cur];
+    if (a && this.enabled) a.volume = v;
+  }
+};
+function fade(audio, to, sec) {
+  const from = audio.volume, t0 = performance.now();
+  const tick = () => {
+    const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
+    audio.volume = clamp(lerp(from, to, k), 0, 1);
+    if (k < 1) requestAnimationFrame(tick);
+    else if (to === 0) { try { audio.pause(); } catch (e) { } }
+  };
+  requestAnimationFrame(tick);
+}
+
+/* ==========================================================================
+   2) تحميل الأصول
+   ========================================================================== */
+
+const ASSETS = { roster: null, reg: null, cats: null, chars: {}, stages: [], stageImgs: {}, frames: {}, framesAnchor: [128, 252] };
+
+async function loadAssets(onProgress) {
+  const IN = window.__INLINE;
+  const j = (u, key) => IN && IN[key] ? Promise.resolve(IN[key]) : fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
+  const [roster, reg, cats, stages] = await Promise.all([
+    j('assets/roster.json', 'roster'), j('assets/reg.json', 'reg'),
+    j('assets/cats.json', 'cats'), j('assets/stages.json', 'stages').catch(() => [])]);
+  ASSETS.roster = roster; ASSETS.reg = reg; ASSETS.cats = cats; ASSETS.stages = stages || [];
+  // توحيد الطول: كل الشخصيات بتترسم بنفس طول الأطول (نعنع) بتكبير nearest-neighbor
+  ASSETS.maxH = Math.max(...Object.values(roster).map(c => c.h || 0));
+  const ids = Object.keys(roster);
+  let done = 0;
+  const total = ids.length + 1;
+  await Promise.all(ids.map(id => new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { ASSETS.chars[id] = img; done++; onProgress(done / total); res(); };
+    img.onerror = rej;
+    img.src = roster[id].atlas;
+  })));
+  const catImg = new Image();
+  await new Promise((res, rej) => { catImg.onload = res; catImg.onerror = rej; catImg.src = (window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp'; });
+  ASSETS.cats.img = catImg;
+  // خلفيات المراحل: تتحمل من assets/stages.json (أو من الحزمة المضمّنة)
+  await Promise.all(ASSETS.stages.map(st => new Promise(res => {
+    const im = new Image();
+    im.onload = () => { ASSETS.stageImgs[st.id] = im; res(); };
+    im.onerror = res;
+    im.src = st.image;
+  })));
+  // فريمات مستقلة (اختياري): assets/frames/index.json + صور لكل فريم.
+  // لو المجلد لسه مش موجود أو أي صورة فشلت، اللعبة تفضل شغالة على الأطلس عادي.
+  await loadFrameSets();
+  onProgress(1);
+}
+
+/* ==========================================================================
+   3) الحركات: بيانات اللعب لكل حركة (الضرر، المدى، التوقيت)
+   ========================================================================== */
+
+const ATK = {
+  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'] },
+  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'] },
+  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520 },
+  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1' },
+  special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true },   // نعنع بس (catthrow)
+  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2' },                      // مهارة ٢ لأي شخصية تانية
+  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.34, 0.72], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true }
+};
+
+// مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
+// أو حقل "proj" في assets/reg.json للحركة special2.
+const PROJ_TYPE = { nanaa: 'cat', livo: 'code' };
+const PROJ_LABEL = { cat: 'قطة', code: 'كود' };
+
+const MOVE_AR = {
+  idle: 'ثبات', walk: 'مشي', jump: 'نطة', punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣',
+  mobility: 'حركة سريعة', special1: 'مهارة ١', special2: 'مهارة ٢', ultimate: 'الالتميت', win: 'فوز', death: 'موت'
+};
+
+/* ==========================================================================
+   4) المقاول (Fighter)
+   ========================================================================== */
+
+let NEXT_UID = 1;
+
+class Fighter {
+  constructor(id, x, facing, opts = {}) {
+    const def = ASSETS.roster[id];
+    this.uid = NEXT_UID++;
+    this.id = id;
+    this.def = def;
+    this.name = def.name;
+    this.atlas = ASSETS.chars[id];
+    this.moves = ASSETS.reg[id];
+    this.frames = null;      // يتحدد بعد تحميل الفريمات المستقلة (لو موجودة)
+    const s2 = this.moves.special2 || {};
+    this.projType = s2.proj || PROJ_TYPE[id] || (s2.src === 'catthrow' ? 'cat' : null);   // نعنع: قطة، ليفو: كود، الباقي مفيش
+    this.catMove = this.projType === 'cat';
+    this.x = x; this.y = GROUND;
+    this.vx = 0; this.vy = 0;
+    this.facing = facing;
+    this.hp = 100; this.maxhp = 100;
+    this.meter = 0;
+    this.onGround = true;
+    this.isCPU = !!opts.isCPU;
+    this.ai = opts.ai || null;
+    this.k = (ASSETS.maxH || def.h) / def.h;   // معامل تكبير لتوحيد الطول
+    this.bodyH = (ASSETS.maxH || def.h) * S * 0.94;
+    this.halfW = 56 * this.k;
+    this.state = 'idle';       // idle | walk | jump | attack | hit | block | dash | ko | win | intro
+    this.move = 'idle';
+    this.mt = 0;
+    this.act = null;           // الحركة الحالية
+    this.hitDone = false;
+    this.hitstun = 0;
+    this.blocking = false;
+    this.blockHold = 0;
+    this.invuln = 0;
+    this.dashCD = 0;
+    this.flash = 0;
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.input = { left: false, right: false, up: false, down: false, light: false, special1: false, special2: false, ult: false, dash: false };
+    this.queued = [];
+    this.afterimages = [];
+    this.ghostHp = 100;
+    this.dead = false;
+    this.winPose = false;
+  }
+
+  get moveLen() {
+    const m = this.moves[this.move];
+    return m ? m.dur / 1000 : 0.4;
+  }
+
+  setMove(name, keepT = false) {
+    if (!this.moves[name]) name = 'idle';
+    this.move = name;
+    if (!keepT) this.mt = 0;
+  }
+
+  frameIndex() {
+    const m = this.moves[this.move];
+    if (!m) return 0;
+    const dur = m.dur / 1000;
+    let t = m.loop ? (this.mt % dur) : Math.min(this.mt, dur - 0.0001);
+    let acc = 0;
+    for (let i = 0; i < m.frame_ms.length; i++) {
+      acc += m.frame_ms[i] / 1000;
+      if (t < acc) return i;
+    }
+    return m.frame_ms.length - 1;
+  }
+
+  /* ---------- رسم ---------- */
+  draw(ctx, alpha = 1) {
+    const m = this.moves[this.move];
+    if (!m) return;
+    const idx = this.frameIndex();
+    const dx = (m.dx && m.dx[idx]) || 0;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    if (this.flash > 0) ctx.filter = `brightness(${1 + this.flash * 2.4}) saturate(${1 - this.flash * 0.8})`;
+    ctx.translate(this.x, this.y);
+    ctx.imageSmoothingEnabled = false;      // بكسل حاد بدون تبهيج
+    ctx.scale(this.facing < 0 ? -this.k : this.k, this.k);
+    const fm = this.frames && this.frames[this.move];
+    if (fm && fm.imgs[idx]) {
+      // فريم مستقل: بيترسم بنفس الارتكاز وبمقاس ثابت زي الأطلس بالظبط
+      const im = fm.imgs[idx];
+      ctx.drawImage(im, -fm.ax * S, -fm.ay * S, im.width * S, im.height * S);
+    } else {
+      ctx.drawImage(this.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
+    }
+    ctx.restore();
+  }
+
+  drawShadow(ctx) {
+    const air = clamp((GROUND - this.y) / 260, 0, 1);
+    const w = (58 - air * 20) * 1.6, h = 13 - air * 5;
+    ctx.save();
+    ctx.globalAlpha = 0.42 * (1 - air * 0.55);
+    ctx.fillStyle = '#08030e';
+    ctx.beginPath();
+    ctx.ellipse(this.x, GROUND + 4, w, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  hurtbox() {
+    return { x: this.x - this.halfW, y: this.y - this.bodyH, w: this.halfW * 2, h: this.bodyH };
+  }
+
+  attackBox(a) {
+    const reach = a.reach, top = a.top, bot = a.bot;
+    const x = this.facing > 0 ? this.x + 18 : this.x - 18 - reach;
+    return { x, y: this.y - top, w: reach, h: top - bot };
+  }
+
+  isAttacking() { return this.state === 'attack'; }
+  canAct() { return this.state !== 'ko' && this.state !== 'hit' && this.state !== 'win' && !this.dead; }
+
+  /* ---------- الطلبات ---------- */
+  request(action) {
+    if (this.queued.length < 4) this.queued.push(action);
+  }
+
+  startAttack(name) {
+    // مهارة ٢: القطة لنعنع بس، والباقي ضربة من أنيميشن الشخصية نفسها
+    const a = (name === 'special2' && !this.projType) ? ATK.special2m : ATK[name];
+    if (!a) return false;
+    if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
+    if (a.ult) this.meter = 0;
+    this.state = 'attack';
+    this.setMove(name);
+    this.act = { name, data: a, hit: false, fired: false };
+    this.hitDone = false;
+    this.vx = 0;
+    SFX.play(a.sfx);
+    return true;
+  }
+
+  startDash(dir) {
+    if (this.dashCD > 0 || !this.onGround) return false;
+    this.state = 'dash';
+    this.setMove('mobility');
+    this.dashDir = dir;
+    this.dashCD = 1.9;
+    this.invuln = 0.26;
+    this.vx = dir * 900;
+    SFX.play('dash');
+    return true;
+  }
+
+  takeHit(a, attacker, blocked) {
+    const dmg = blocked ? Math.max(1, a.dmg * 0.15) : a.dmg;
+    this.hp = clamp(this.hp - dmg, 0, this.maxhp);
+    this.flash = 1;
+    this.meter = clamp(this.meter + (blocked ? 3 : 6), 0, 100);
+    attacker.meter = clamp(attacker.meter + a.meter, 0, 100);
+    if (blocked) {
+      this.blockHold = 0.2;
+      this.vx = attacker.facing * 110;
+      SFX.play('block');
+      return dmg;
+    }
+    this.hitstun = a.hitstun;
+    this.state = 'hit';
+    this.setMove(this.moves.hurt ? 'hurt' : 'idle');   // صف استقبال الضربة (صف ١٣ في أطلس v2)
+    this.combo = 0;
+    this.vx = attacker.facing * a.knock;
+    if (a.launch) { this.vy = -a.launch; this.onGround = false; }
+    if (this.hp <= 0) { this.die(); }
+    return dmg;
+  }
+
+  die() {
+    this.dead = true;
+    this.state = 'ko';
+    this.setMove('death');
+    this.vx = 0;
+    this.vy = 0;
+    SFX.play('ko');
+  }
+
+  celebrate() {
+    this.state = 'win';
+    this.setMove('win');
+    this.vx = 0;
+  }
+
+  /* ---------- التحديث ---------- */
+  update(dt, opp, match) {
+    this.mt += dt;
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 5);
+    if (this.dashCD > 0) this.dashCD -= dt;
+    if (this.invuln > 0) this.invuln -= dt;
+    if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
+
+    // ارتداد و جاذبية
+    if (!this.onGround) {
+      this.vy += GRAV * dt;
+      this.y += this.vy * dt;
+      if (this.y >= GROUND) {
+        this.y = GROUND; this.vy = 0; this.onGround = true;
+        if (this.state === 'jump') { this.state = 'idle'; this.setMove('idle'); }
+        if (this.state === 'hit') { this.hitstun = Math.min(this.hitstun, 0.18); SFX.play('land'); }
+        spawnDust(this.x, GROUND, 8);
+        SFX.play('land');
+      }
+    }
+    this.x += this.vx * dt;
+    if (this.onGround && this.state !== 'dash') this.vx *= Math.pow(0.0015, dt);
+    else if (this.state === 'dash') this.vx *= Math.pow(0.02, dt);
+    this.x = clamp(this.x, 160, VW - 160);
+
+    // وشه ناحية الخصم
+    if (this.canAct() && this.onGround && opp && this.state !== 'attack') {
+      this.facing = opp.x >= this.x ? 1 : -1;
+    }
+
+    switch (this.state) {
+      case 'hit':
+        this.hitstun -= dt;
+        if (this.hitstun <= 0 && this.onGround) { this.state = 'idle'; this.setMove('idle'); }
+        break;
+
+      case 'attack': {
+        const a = this.act;
+        const len = this.moveLen;
+        const p = this.mt / len;
+        // ضربة القطة
+        if (a.data.projectile && !a.fired && p > 0.42) {
+          a.fired = true;
+          if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
+        }
+        if (!a.data.projectile && !a.hit && p >= a.data.win[0] && p <= a.data.win[1]) {
+          const hb = this.attackBox(a.data);
+          const hu = opp.hurtbox();
+          if (rectHit(hb, hu)) {
+            a.hit = true;
+            const blocked = opp.blocking && opp.onGround && Math.sign(opp.x - this.x) !== opp.facing * -1 ? false : (opp.blocking && opp.onGround);
+            const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
+            const didBlock = opp.blocking && opp.onGround && facingThem;
+            const dmg = opp.takeHit(a.data, this, didBlock);
+            this.meter = clamp(this.meter + a.data.meter, 0, 100);
+            if (!didBlock) {
+              this.combo++; this.comboTimer = 1.4;
+              match.onHit(this, opp, a.data, dmg, hb);
+            } else {
+              match.onBlock(this, opp, hb);
+            }
+          }
+        }
+        // إلغاء لكمات في بعض
+        if (this.mt > len * 0.55 && this.queued.length) {
+          const q = this.queued[0];
+          if (a.data.cancel && a.data.cancel.includes(q)) {
+            this.queued.shift();
+            this.startAttack(q);
+            break;
+          }
+        }
+        if (this.mt >= len) { this.state = this.onGround ? 'idle' : 'jump'; this.setMove(this.onGround ? 'idle' : 'jump'); this.act = null; }
+        break;
+      }
+
+      case 'dash':
+        if (this.mt >= this.moveLen) { this.state = this.onGround ? 'idle' : 'jump'; this.setMove(this.onGround ? 'idle' : 'jump'); }
+        if (this.invuln > 0.05 && Math.random() < 0.6) this.afterimages.push({ x: this.x, y: this.y, move: this.move, mt: this.mt, facing: this.facing, life: 0.22 });
+        break;
+
+      case 'ko':
+        this.vx *= 0.9;
+        break;
+
+      case 'win':
+        break;
+    }
+
+    if (this.afterimages.length) {
+      this.afterimages = this.afterimages.filter(im => (im.life -= dt) > 0);
+    }
+
+    // استقبال الأوامر
+    if (this.canAct() && !this.dead) this.handleInput(opp, match);
+  }
+
+  handleInput(opp, match) {
+    const inp = this.input;
+    // حركة
+    if (this.state === 'attack' || this.state === 'hit') return;
+    if (inp.down && this.onGround) {
+      this.blocking = true;
+      this.state = 'block';
+      if (this.move !== 'idle') this.setMove('idle');
+      this.vx = 0;
+    } else {
+      this.blocking = false;
+      if (this.onGround) {
+        const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+        if (dir !== 0) {
+          this.vx = dir * 250;
+          if (this.state !== 'walk') { this.state = 'walk'; this.setMove('walk'); }
+        } else if (this.state === 'walk' || this.state === 'block') {
+          this.state = 'idle'; this.setMove('idle');
+        }
+      }
+      if (inp.up && this.onGround) {
+        this.vy = -1080; this.onGround = false;
+        this.state = 'jump'; this.setMove('jump');
+        SFX.play('jump');
+        inp.up = false;
+      }
+    }
+
+    while (this.queued.length) {
+      let q = this.queued.shift();
+      if (q === 'ult') q = 'ultimate';        // اسم الحركة في ATK هو ultimate
+      if (q === 'dash') { if (this.startDash(this.facing)) return; }
+      else if (ATK[q]) { if (this.startAttack(q)) return; }
+    }
+  }
+}
+
+function rectHit(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/* ==========================================================================
+   5) المؤثرات و الحلبة
+   ========================================================================== */
+
+const FX = { parts: [], rings: [], floats: [] };
+
+function spawnDust(x, y, n = 6) {
+  for (let i = 0; i < n; i++) FX.parts.push({
+    x: x + rnd(-22, 22), y: y - rnd(0, 8), vx: rnd(-90, 90), vy: rnd(-70, -10),
+    life: rnd(0.25, 0.5), max: 0.5, r: rnd(2, 5), c: 'rgba(220,200,235,'
+  });
+}
+function spawnSparks(x, y, dir, n = 12, color = '255,209,102') {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(-0.9, 0.9);
+    FX.parts.push({
+      x, y: y + rnd(-16, 16), vx: dir * rnd(160, 520) * Math.cos(a), vy: rnd(-320, 260) * Math.sin(a) - 60,
+      life: rnd(0.18, 0.42), max: 0.42, r: rnd(2, 5), c: `rgba(${color},`
+    });
+  }
+}
+function spawnRing(x, y, color = '255,209,102', r0 = 10, r1 = 130, dur = 0.32) {
+  FX.rings.push({ x, y, r0, r1, life: dur, max: dur, color });
+}
+function spawnFloat(x, y, text, color = '#ffd166') {
+  FX.floats.push({ x, y, text, life: 0.9, max: 0.9, color });
+}
+
+function updateFX(dt) {
+  FX.parts = FX.parts.filter(p => {
+    p.life -= dt;
+    p.vy += 1500 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    return p.life > 0;
+  });
+  FX.rings = FX.rings.filter(r => (r.life -= dt) > 0);
+  FX.floats = FX.floats.filter(f => { f.life -= dt; f.y -= 60 * dt; return f.life > 0; });
+}
+
+function drawFX(ctx) {
+  ctx.save();
+  for (const p of FX.parts) {
+    const a = clamp(p.life / p.max, 0, 1);
+    ctx.fillStyle = p.c + a.toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, 7); ctx.fill();
+  }
+  for (const r of FX.rings) {
+    const k = 1 - r.life / r.max;
+    ctx.strokeStyle = `rgba(${r.color},${(1 - k) * 0.9})`;
+    ctx.lineWidth = 6 * (1 - k) + 1;
+    ctx.beginPath(); ctx.arc(r.x, r.y, lerp(r.r0, r.r1, k), 0, 7); ctx.stroke();
+  }
+  ctx.textAlign = 'center';
+  for (const f of FX.floats) {
+    const a = clamp(f.life / f.max, 0, 1);
+    ctx.globalAlpha = a;
+    ctx.font = '900 40px Cairo, sans-serif';
+    ctx.fillStyle = f.color;
+    ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 6;
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+/* ---------- الحلبة ---------- */
+const ARENA = { built: false, buildings: [], crowd: [], motes: [] };
+
+function buildArena() {
+  const r = mulberry(20261212);
+  ARENA.buildings = [];
+  let x = -40;
+  while (x < VW + 60) {
+    const w = 40 + r() * 90, h = 90 + r() * 210;
+    ARENA.buildings.push({ x, w, h, win: Math.floor(r() * 3) });
+    x += w + 6 + r() * 18;
+  }
+  ARENA.crowd = [];
+  for (let i = 0; i < 90; i++) ARENA.crowd.push({ x: r() * VW, y: 452 + r() * 46, s: 12 + r() * 16, ph: r() * 6.28, sp: 0.6 + r() * 1.4 });
+  ARENA.motes = [];
+  for (let i = 0; i < 46; i++) ARENA.motes.push({ x: r() * VW, y: r() * VH, sp: 6 + r() * 22, s: 0.6 + r() * 1.8, ph: r() * 6.28 });
+  ARENA.built = true;
+}
+function mulberry(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+async function loadFrameSets() {
+  let idx = null;
+  try {
+    const inline = window.__INLINE && window.__INLINE.framesIndex;
+    idx = inline || await (await fetch('assets/frames/index.json', { cache: 'no-cache' })).json();
+  } catch (e) { return; }                       // مفيش فريمات: نكمل بالأطلس
+  if (!idx || !idx.characters) return;
+  const base = idx.base || 'assets/frames/';
+  const anchor = idx.anchor || [128, 252];
+  ASSETS.framesAnchor = anchor;
+  const loadImg = (src) => new Promise(res => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+  const jobs = [];
+  for (const [cid, ch] of Object.entries(idx.characters)) {
+    ASSETS.frames[cid] = {};
+    for (const [mv, m] of Object.entries(ch.moves || {})) {
+      jobs.push((async () => {
+        const imgs = await Promise.all((m.frames || []).map(f => loadImg(base + cid + '/' + f)));
+        if (!imgs.length || imgs.some(i => !i)) return;      // مجموعة ناقصة: نسيب الأطلس لهذه الحركة
+        const fps = m.fps || 10, loop = !!m.loop;
+        const frame_ms = imgs.map(() => 1000 / fps);
+        ASSETS.frames[cid][mv] = {
+          imgs, loop, fps, frame_ms, dur: frame_ms.reduce((a, b) => a + b, 0),
+          ax: (m.anchor && m.anchor[0]) || anchor[0], ay: (m.anchor && m.anchor[1]) || anchor[1]
+        };
+      })());
+    }
+  }
+  await Promise.all(jobs);
+}
+
+function drawStage(ctx, t, stage) {
+  const img = stage && ASSETS.stageImgs[stage.id];
+  if (!img) return drawArena(ctx, t);
+  // تغطية الشاشة مع الحفاظ على النسب
+  const sc = Math.max(VW / img.width, VH / img.height);
+  const w = img.width * sc, h = img.height * sc;
+  ctx.drawImage(img, (VW - w) / 2, VH - h, w, h);
+  // جو
+  const warm = ctx.createRadialGradient(VW / 2, GROUND - 120, 60, VW / 2, GROUND - 60, VW * 0.7);
+  warm.addColorStop(0, 'rgba(255,190,110,.10)');
+  warm.addColorStop(1, 'rgba(60,10,40,0)');
+  ctx.fillStyle = warm; ctx.fillRect(0, 0, VW, VH);
+  // خط الأرض
+  ctx.strokeStyle = 'rgba(255,220,150,.18)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, GROUND + 6); ctx.lineTo(VW, GROUND + 6); ctx.stroke();
+  // غبار خفيف
+  if (!ARENA.built) buildArena();
+  for (const m of ARENA.motes) {
+    const y = (m.y - t * m.sp * 0.6) % VH;
+    const yy = y < 0 ? y + VH : y;
+    ctx.fillStyle = `rgba(255,220,170,${0.05 + 0.06 * Math.sin(t + m.ph)})`;
+    ctx.beginPath(); ctx.arc(m.x + Math.sin(t * 0.5 + m.ph) * 12, yy, m.s * 0.8, 0, 7); ctx.fill();
+  }
+}
+
+function drawArena(ctx, t) {
+  if (!ARENA.built) buildArena();
+  // سما
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
+  sky.addColorStop(0, '#160a24');
+  sky.addColorStop(0.45, '#3d1245');
+  sky.addColorStop(0.78, '#7d1b52');
+  sky.addColorStop(1, '#b8246b');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, GROUND);
+
+  // قمر / وهج
+  const mx = 980, my = 150;
+  const glow = ctx.createRadialGradient(mx, my, 10, mx, my, 300);
+  glow.addColorStop(0, 'rgba(255,190,230,.55)');
+  glow.addColorStop(0.35, 'rgba(255,120,190,.18)');
+  glow.addColorStop(1, 'rgba(255,80,160,0)');
+  ctx.fillStyle = glow; ctx.fillRect(mx - 320, my - 320, 640, 640);
+  ctx.fillStyle = '#ffe6f4';
+  ctx.beginPath(); ctx.arc(mx, my, 52, 0, 7); ctx.fill();
+
+  // عمارات
+  for (const b of ARENA.buildings) {
+    ctx.fillStyle = '#200e2b';
+    ctx.fillRect(b.x, 470 - b.h, b.w, b.h + 40);
+    ctx.fillStyle = 'rgba(255,120,190,.16)';
+    for (let wy = 470 - b.h + 14; wy < 460; wy += 26) {
+      for (let wx = b.x + 8; wx < b.x + b.w - 8; wx += 18) {
+        if ((wx * 7 + wy * 13) % 5 < 2) ctx.fillRect(wx, wy, 7, 10);
+      }
+    }
+  }
+
+  // جمهور
+  for (const c of ARENA.crowd) {
+    const bob = Math.sin(t * c.sp + c.ph) * 3;
+    ctx.fillStyle = '#170a20';
+    ctx.beginPath(); ctx.arc(c.x, c.y + bob, c.s * 0.5, 0, 7); ctx.fill();
+    ctx.fillRect(c.x - c.s * 0.5, c.y + bob + c.s * 0.3, c.s, c.s * 0.9);
+  }
+  // حاجز
+  ctx.fillStyle = '#0d0512'; ctx.fillRect(0, 500, VW, 12);
+  ctx.fillStyle = 'rgba(255,95,168,.35)'; ctx.fillRect(0, 500, VW, 3);
+
+  // أرضية
+  const fl = ctx.createLinearGradient(0, 512, 0, VH);
+  fl.addColorStop(0, '#2a1136');
+  fl.addColorStop(0.5, '#1b0a26');
+  fl.addColorStop(1, '#0d0413');
+  ctx.fillStyle = fl; ctx.fillRect(0, 512, VW, VH - 512);
+  // خطوط منظورية
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,95,168,.12)'; ctx.lineWidth = 2;
+  for (let i = -6; i <= 6; i++) {
+    const x = VW / 2 + i * 150;
+    ctx.beginPath(); ctx.moveTo(VW / 2 + i * 40, 512); ctx.lineTo(x * 1.35 - VW * 0.18, VH); ctx.stroke();
+  }
+  for (let i = 0; i < 5; i++) {
+    const y = 512 + Math.pow(i / 5, 1.7) * (VH - 512);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VW, y); ctx.stroke();
+  }
+  ctx.restore();
+  // خط الأرض
+  ctx.strokeStyle = 'rgba(255,209,102,.22)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, GROUND + 6); ctx.lineTo(VW, GROUND + 6); ctx.stroke();
+
+  // كشافات
+  for (const [sx, dir] of [[210, 1], [1070, -1]]) {
+    const sway = Math.sin(t * 0.6 + sx) * 26;
+    const g = ctx.createLinearGradient(sx, 0, sx + sway * 3, GROUND);
+    g.addColorStop(0, 'rgba(255,220,240,.18)');
+    g.addColorStop(1, 'rgba(255,120,190,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(sx - 16, 0); ctx.lineTo(sx + 16, 0);
+    ctx.lineTo(sx + sway + 210 * dir, GROUND); ctx.lineTo(sx + sway - 210 * dir, GROUND);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // ذرات
+  for (const m of ARENA.motes) {
+    const y = (m.y - t * m.sp) % VH;
+    const yy = y < 0 ? y + VH : y;
+    ctx.fillStyle = `rgba(255,200,235,${0.10 + 0.12 * Math.sin(t + m.ph)})`;
+    ctx.beginPath(); ctx.arc(m.x + Math.sin(t * 0.7 + m.ph) * 14, yy, m.s, 0, 7); ctx.fill();
+  }
+}
+
+/* ---------- القطة الطايرة ---------- */
+class CodeShot {
+  constructor(owner) {
+    this.owner = owner;
+    this.facing = owner.facing;
+    this.x = owner.x + owner.facing * 90;
+    this.y = owner.y - owner.bodyH * 0.6;
+    this.vx = owner.facing * 780;
+    this.t = 0;
+    this.spin = 0;
+    this.dead = false;
+    this.hit = false;
+    this.trail = [];
+    SFX.play('special2');
+  }
+  explode(match, opp, didBlock) {
+    spawnRing(this.x, this.y, '120,255,180', 10, 90, 0.3);
+    spawnSparks(this.x, this.y, this.facing, 16, '120,255,180');
+    spawnSparks(this.x, this.y, -this.facing, 10, '255,255,255');
+    if (opp) {
+      const dmg = opp.takeHit({ dmg: 12, hitstun: 0.34, knock: 230, launch: 0, meter: 0 }, this.owner, didBlock);
+      this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
+      const box = { x: this.x - 50, y: this.y - 50, w: 100, h: 100 };
+      if (!didBlock) { this.owner.combo++; this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 12 }, dmg, box, true); }
+      else match.onBlock(this.owner, opp, box);
+    }
+  }
+  update(dt, opp, match) {
+    this.t += dt; this.spin += dt * 9;
+    this.x += this.vx * dt;
+    this.y += Math.sin(this.t * 7) * 14 * dt;
+    this.trail.push({ x: this.x, y: this.y, l: 1 });
+    if (this.trail.length > 10) this.trail.shift();
+    for (const p of this.trail) p.l -= dt * 3.2;
+    if (!this.hit) {
+      const box = { x: this.x - 42, y: this.y - 42, w: 84, h: 84 };
+      if (opp && rectHit(box, opp.hurtbox())) {
+        this.hit = true;
+        const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
+        const didBlock = opp.blocking && opp.onGround && facingThem;
+        this.explode(match, opp, didBlock);
+        this.dead = true;
+      }
+    }
+    if (this.x < -90 || this.x > VW + 90 || this.t > 2.6) { if (!this.hit) this.explode(match, null, false); this.dead = true; }
+  }
+  draw(ctx) {
+    for (const p of this.trail) {
+      if (p.l <= 0) continue;
+      ctx.fillStyle = `rgba(120,255,180,${p.l * 0.25})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 10 * p.l, 0, 7); ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.spin * this.facing);
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 58);
+    g.addColorStop(0, 'rgba(120,255,180,.55)');
+    g.addColorStop(1, 'rgba(120,255,180,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 58, 0, 7); ctx.fill();
+    const r = 26;
+    ctx.fillStyle = '#0d1a16';
+    ctx.strokeStyle = '#6dffb0'; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-r, -r); ctx.lineTo(r, -r); ctx.lineTo(r, r); ctx.lineTo(-r, r); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.rotate(-this.spin * this.facing);
+    ctx.fillStyle = '#b6ffd6';
+    ctx.font = 'bold 30px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('</>', 0, 1);
+    ctx.restore();
+  }
+}
+
+class Cat {
+  constructor(owner) {
+    this.owner = owner;
+    this.facing = owner.facing;
+    this.x = owner.x + owner.facing * 90;
+    this.y = owner.y - owner.bodyH * 0.55;
+    this.vx = owner.facing * 720;
+    this.t = 0;
+    this.dead = false;
+    this.hit = false;
+    SFX.play('cat');
+  }
+  update(dt, opp, match) {
+    this.t += dt;
+    this.x += this.vx * dt;
+    this.y += Math.sin(this.t * 10) * 22 * dt;
+    if (!this.hit) {
+      const box = { x: this.x - 40, y: this.y - 55, w: 80, h: 70 };
+      if (opp && rectHit(box, opp.hurtbox())) {
+        this.hit = true;
+        const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
+        const didBlock = opp.blocking && opp.onGround && facingThem;
+        const dmg = opp.takeHit({ dmg: 10, hitstun: 0.3, knock: 210, launch: 0, meter: 0 }, this.owner, didBlock);
+        this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
+        if (!didBlock) { this.owner.combo++; this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 10 }, dmg, box, true); }
+        else match.onBlock(this.owner, opp, box);
+        spawnRing(this.x, this.y, '255,160,60', 8, 60, 0.25);
+        this.dead = true;
+      }
+    }
+    if (this.x < -80 || this.x > VW + 80 || this.t > 2.4) this.dead = true;
+  }
+  draw(ctx) {
+    const cm = ASSETS.cats.thrown || ASSETS.cats[Object.keys(ASSETS.cats)[3]];
+    if (!cm) return;
+    const idx = Math.min(cm.frame_ms.length - 1, Math.floor((this.t * 1000) / cm.frame_ms[0]) % cm.frame_ms.length);
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    if (this.facing < 0) ctx.scale(-1, 1);
+    ctx.rotate(Math.sin(this.t * 14) * 0.12);
+    const sc = 1.15;
+    ctx.drawImage(ASSETS.cats.img, idx * 256, cm.row * 256, 256, 256, -128 * sc, -230 * sc, 256 * sc, 256 * sc);
+    ctx.restore();
+    // خط سرعة
+    ctx.strokeStyle = 'rgba(255,190,120,.35)'; ctx.lineWidth = 3;
+    for (let i = 1; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(this.x - this.facing * i * 26, this.y - 40 + i * 6);
+      ctx.lineTo(this.x - this.facing * (i * 26 + 16), this.y - 40 + i * 6);
+      ctx.stroke();
+    }
+  }
+}
+
+/* ==========================================================================
+   6) الكمبيوتر
+   ========================================================================== */
+
+const DIFF = {
+  easy:   { react: 0.30, block: 0.16, aggro: 0.45, think: 0.30, sp: 0.14, ult: 0.30, dash: 0.10, retreat: 0.22 },
+  normal: { react: 0.45, block: 0.38, aggro: 0.62, think: 0.20, sp: 0.26, ult: 0.55, dash: 0.18, retreat: 0.28 },
+  hard:   { react: 0.62, block: 0.62, aggro: 0.80, think: 0.13, sp: 0.40, ult: 0.80, dash: 0.30, retreat: 0.34 }
+};
+
+class AI {
+  constructor(level) {
+    this.p = DIFF[level] || DIFF.normal;
+    this.t = 0; this.mode = 'approach';
+    this.atkCD = 0; this.spCD = 0; this.blockT = 0; this.jumpCD = 0;
+  }
+  update(f, opp, dt, match) {
+    if (!f.canAct() || match.phase !== 'fight') { this.clear(f); return; }
+    const inp = f.input;
+    const dist = Math.abs(opp.x - f.x);
+    const dir = Math.sign(opp.x - f.x) || 1;
+    this.t -= dt; this.atkCD -= dt; this.spCD -= dt; this.jumpCD -= dt;
+
+    // رد فعل للضربة: يدفع
+    if (opp.isAttacking() && dist < 240 && this.blockT <= 0 && Math.random() < this.p.react) {
+      this.blockT = 0.30 + Math.random() * 0.25;
+    }
+    if (this.blockT > 0) {
+      this.blockT -= dt;
+      this.clear(f);
+      inp.down = true;
+      return;
+    }
+
+    // قرار جديد كل شوية
+    if (this.t <= 0) {
+      this.t = this.p.think * (0.7 + Math.random() * 0.8);
+      if (dist > 420) this.mode = Math.random() < 0.85 ? 'approach' : 'special';
+      else if (dist > 240) this.mode = Math.random() < this.p.aggro ? 'approach' : (Math.random() < 0.5 ? 'special' : 'wait');
+      else if (dist > 170) this.mode = Math.random() < this.p.aggro ? 'approach' : 'special';
+      else this.mode = Math.random() < this.p.aggro ? 'attack' : (Math.random() < this.p.retreat ? 'retreat' : 'attack');
+      if (f.hp < 30 && Math.random() < 0.35) this.mode = 'retreat';
+    }
+
+    this.clear(f);
+    switch (this.mode) {
+      case 'approach':
+        inp[dir > 0 ? 'right' : 'left'] = true;
+        if (dist > 300 && this.jumpCD <= 0 && Math.random() < 0.012) { inp.up = true; this.jumpCD = 1.6; }
+        if (dist > 340 && Math.random() < this.p.dash * 0.04) f.request('dash');
+        break;
+      case 'retreat':
+        inp[dir > 0 ? 'left' : 'right'] = true;
+        break;
+      case 'wait':
+        if (Math.random() < 0.02) inp[dir > 0 ? 'right' : 'left'] = true;
+        break;
+      case 'special':
+        if (f.meter >= 100 && dist < 270 && Math.random() < this.p.ult) { f.request('ultimate'); this.mode = 'approach'; }
+        else if (this.spCD <= 0 && dist > 260) { f.request('special2'); this.spCD = 2.2 + Math.random(); this.mode = 'approach'; }
+        else inp[dir > 0 ? 'right' : 'left'] = true;
+        break;
+      case 'attack':
+        if (dist > 175) { inp[dir > 0 ? 'right' : 'left'] = true; }
+        else if (this.atkCD <= 0) {
+          if (f.meter >= 100 && Math.random() < this.p.ult * 0.5) f.request('ultimate');
+          else if (Math.random() < this.p.sp * 0.5) f.request('special1');
+          else f.request('punch1');
+          this.atkCD = 0.28 + Math.random() * 0.35;
+        }
+        break;
+    }
+  }
+  clear(f) {
+    const i = f.input;
+    i.left = i.right = i.up = i.down = false;
+  }
+}
+
+/* ==========================================================================
+   7) المباراة
+   ========================================================================== */
+
+class Match {
+  constructor(cfg) {
+    this.cfg = cfg;
+    this.p1 = new Fighter(cfg.p1, 400, 1, {});
+    this.p2 = new Fighter(cfg.p2, 880, -1, { isCPU: cfg.mode === 'cpu', ai: cfg.mode === 'cpu' ? new AI(cfg.difficulty) : null });
+    this.cats = [];
+    this.shake = 0; this.shakeT = 0;
+    this.freeze = 0;
+    this.round = 1;
+    this.wins = [0, 0];
+    this.needWins = cfg.rounds >= 3 ? 2 : 1;
+    this.phase = 'intro';
+    this.phaseT = 0;
+    this.timer = 99;
+    this.ann = null;
+    this.paused = false;
+    this.over = false;
+    this.result = null;
+    this.time = 0;
+    this.koFlash = 0;
+    this.stage = pickStage(cfg.stage);
+    this.startRound(true);
+  }
+
+  startRound(first) {
+    for (const f of [this.p1, this.p2]) {
+      f.hp = f.maxhp; f.ghostHp = f.maxhp;
+      f.meter = first ? 0 : Math.min(60, f.meter);
+      f.x = f === this.p1 ? 400 : 880;
+      f.y = GROUND; f.vx = 0; f.vy = 0; f.onGround = true;
+      f.state = 'idle'; f.setMove('idle'); f.mt = 0;
+      f.dead = false; f.hitstun = 0; f.combo = 0; f.blocking = false;
+      f.facing = f === this.p1 ? 1 : -1;
+      f.invuln = 0; f.dashCD = 0; f.queued.length = 0; f.afterimages.length = 0;
+      f.act = null;
+    }
+    this.cats.length = 0;
+    this.timer = 99;
+    this.phase = 'intro'; this.phaseT = 0;
+    this.announce(this.wins[0] + this.wins[1] === 0 ? 'استعد' : `الجولة ${this.round}`, 1.0);
+    SFX.play('round');
+    MUSIC.play('fight');
+  }
+
+  announce(text, dur = 1.2, sub = '') {
+    this.ann = { text, sub, t: 0, dur };
+  }
+
+  spawnCat(f) { this.cats.push(new Cat(f)); }
+  spawnCode(f) { this.cats.push(new CodeShot(f)); }
+
+  onHit(attacker, target, data, dmg, box, silentDmg) {
+    this.freeze = data.ult ? 0.16 : 0.075;
+    this.shake = Math.min(26, 6 + dmg * 1.5);
+    this.shakeT = 0.26;
+    const cx = (box.x + box.w / 2 + target.x) / 2, cy = target.y - target.bodyH * 0.6;
+    spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
+    spawnRing(cx, cy, data.ult ? '255,140,60' : '255,209,102', 8, data.ult ? 190 : 100, data.ult ? 0.45 : 0.28);
+    SFX.play(data.ult ? 'ultimate' : 'hit');
+    if (!silentDmg && dmg) spawnFloat(target.x + rnd(-30, 30), target.y - target.bodyH - 20 - rnd(0, 30), String(Math.round(dmg)), data.ult ? '#ff8a3d' : '#ffd166');
+    if (data.ult) { this.koFlash = 0.35; }
+  }
+
+  onBlock(attacker, target, box) {
+    this.freeze = 0.04;
+    this.shake = Math.max(this.shake, 5);
+    this.shakeT = 0.14;
+    spawnSparks(target.x + attacker.facing * 30, target.y - target.bodyH * 0.6, attacker.facing, 7, '150,210,255');
+    spawnFloat(target.x, target.y - target.bodyH - 10, 'دفاع', '#9fd8ff');
+  }
+
+  endRound(winner) {
+    this.phase = 'roundover';
+    this.phaseT = 0;
+    if (winner === 'p1') this.wins[0]++; else if (winner === 'p2') this.wins[1]++;
+    const w = winner === 'p1' ? this.p1 : winner === 'p2' ? this.p2 : null;
+    const l = winner === 'p1' ? this.p2 : winner === 'p2' ? this.p1 : null;
+    if (w) { w.celebrate(); SFX.play('win'); }
+    this.announce(winner === 'draw' ? 'تعادل' : (w ? `${w.name} كسب الجولة` : 'خلص الوقت'), 1.8);
+  }
+
+  update(dt) {
+    this.time += dt;
+    if (this.paused) return;
+    if (this.shakeT > 0) { this.shakeT -= dt; this.shake = Math.max(0, this.shake - dt * 90); }
+    if (this.koFlash > 0) this.koFlash -= dt;
+
+    if (this.freeze > 0) { this.freeze -= dt; return; }
+
+    if (this.ann) { this.ann.t += dt; if (this.ann.t > this.ann.dur) this.ann = null; }
+
+    // ضبط وش الشخصيات
+    const opp1 = this.p2, opp2 = this.p1;
+
+    switch (this.phase) {
+      case 'intro':
+        this.phaseT += dt;
+        this.p1.update(dt, opp1, this); this.p2.update(dt, opp2, this);
+        if (this.phaseT > 1.05 && !this.saidFight) { this.saidFight = true; this.announce('قاتل!', 0.9); SFX.play('round'); }
+        if (this.phaseT > 1.7) { this.phase = 'fight'; this.saidFight = false; }
+        break;
+
+      case 'fight': {
+        if (this.p2.isCPU && this.p2.ai) this.p2.ai.update(this.p2, this.p1, dt, this);
+        this.p1.update(dt, opp1, this);
+        this.p2.update(dt, opp2, this);
+        this.cats.forEach(c => c.update(dt, c.owner === this.p1 ? this.p2 : this.p1, this));
+        this.cats = this.cats.filter(c => !c.dead);
+
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          this.timer = 0;
+          const w = this.p1.hp === this.p2.hp ? 'draw' : (this.p1.hp > this.p2.hp ? 'p1' : 'p2');
+          this.endRound(w);
+        }
+        // خسارة
+        if (this.p1.hp <= 0 || this.p2.hp <= 0) {
+          const w = this.p1.hp <= 0 && this.p2.hp <= 0 ? 'draw' : (this.p2.hp <= 0 ? 'p1' : 'p2');
+          this.endRound(w);
+        }
+        // منع التراكب
+        const d = this.p2.x - this.p1.x;
+        if (Math.abs(d) < 152 && this.p1.onGround && this.p2.onGround) {
+          const push = (152 - Math.abs(d)) / 2 * Math.sign(d || 1);
+          this.p1.x -= push; this.p2.x += push;
+          this.p1.x = clamp(this.p1.x, 160, VW - 160);
+          this.p2.x = clamp(this.p2.x, 160, VW - 160);
+        }
+        break;
+      }
+
+      case 'roundover': {
+        this.phaseT += dt;
+        this.p1.update(dt, opp1, this);
+        this.p2.update(dt, opp2, this);
+        this.cats.forEach(c => c.update(dt, null, this));
+        if (this.phaseT > 2.4) {
+          if (this.wins[0] >= this.needWins || this.wins[1] >= this.needWins) {
+            this.phase = 'over';
+            this.over = true;
+            this.result = this.wins[0] > this.wins[1] ? 'p1' : this.wins[1] > this.wins[0] ? 'p2' : 'draw';
+            onMatchOver(this);
+          } else {
+            this.round++;
+            this.startRound(false);
+          }
+        }
+        break;
+      }
+    }
+    updateFX(dt);
+  }
+
+  render(ctx) {
+    const t = this.time;
+    ctx.save();
+    if (this.shake > 0) {
+      ctx.translate(rnd(-this.shake, this.shake) * 0.5, rnd(-this.shake, this.shake) * 0.4);
+    }
+    drawStage(ctx, t, this.stage);
+
+    // انعكاس
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, GROUND, VW, VH - GROUND); ctx.clip();
+    for (const f of [this.p1, this.p2]) {
+      ctx.save();
+      ctx.translate(0, GROUND * 2); ctx.scale(1, -1);
+      ctx.globalAlpha = 0.14;
+      f.draw(ctx, 0.6);
+      ctx.restore();
+    }
+    ctx.restore();
+    const fade = ctx.createLinearGradient(0, GROUND, 0, VH);
+    fade.addColorStop(0, 'rgba(13,4,19,0.15)');
+    fade.addColorStop(0.6, 'rgba(13,4,19,0.85)');
+    fade.addColorStop(1, 'rgba(13,4,19,1)');
+    ctx.fillStyle = fade; ctx.fillRect(0, GROUND, VW, VH - GROUND);
+
+    // ظل
+    this.p1.drawShadow(ctx); this.p2.drawShadow(ctx);
+
+    // أشباح الحركة السريعة
+    for (const f of [this.p1, this.p2]) {
+      for (const im of f.afterimages) {
+        ctx.save();
+        ctx.globalAlpha = (im.life / 0.22) * 0.5;
+        ctx.translate(im.x, im.y);
+        ctx.imageSmoothingEnabled = false;
+        ctx.scale(im.facing < 0 ? -f.k : f.k, f.k);
+        const m = f.moves[im.move];
+        if (m) {
+          const idx = Math.min(3, Math.floor(im.mt / (m.dur / 4000)) % 4);
+          const dx = (m.dx && m.dx[idx]) || 0;
+          ctx.filter = 'brightness(1.5) saturate(1.6) hue-rotate(295deg)';
+          ctx.drawImage(f.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
+        }
+        ctx.restore();
+      }
+    }
+
+    // ترتيب الرسم: اللي ورا الأول
+    const order = this.p1.y <= this.p2.y ? [this.p1, this.p2] : [this.p2, this.p1];
+    for (const f of order) f.draw(ctx);
+
+    for (const c of this.cats) c.draw(ctx);
+    drawFX(ctx);
+
+    if (this.koFlash > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${this.koFlash * 0.8})`;
+      ctx.fillRect(0, 0, VW, VH);
+    }
+
+    // إعلان
+    if (this.ann) {
+      const k = this.ann.t / this.ann.dur;
+      const pop = k < 0.18 ? lerp(1.6, 1, k / 0.18) : 1;
+      const alpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      ctx.save();
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.translate(VW / 2, VH * 0.36);
+      ctx.scale(pop, pop);
+      ctx.textAlign = 'center';
+      ctx.font = '400 96px Lalezar, Cairo, sans-serif';
+      ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(30,4,20,.9)';
+      ctx.strokeText(this.ann.text, 0, 0);
+      const g = ctx.createLinearGradient(0, -70, 0, 30);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.55, '#ffd166'); g.addColorStop(1, '#e5257d');
+      ctx.fillStyle = g;
+      ctx.fillText(this.ann.text, 0, 0);
+      ctx.restore();
+    }
+
+    // فينييت
+    const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.35, VW / 2, VH / 2, VH * 0.95);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+    ctx.restore();
+  }
+}
+
+/* ==========================================================================
+   8) الواجهة و الحالة
+   ========================================================================== */
+
+const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', stage: 'random' };
+const SKEY = 'nanaa-fight-settings-v1';
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SKEY) || '{}');
+    Object.assign(SETTINGS, s);
+  } catch (e) { }
+}
+function saveSettings() {
+  try { localStorage.setItem(SKEY, JSON.stringify(SETTINGS)); } catch (e) { }
+}
+
+const UI = { mode: 'cpu', picks: [null, null], turn: 0, hover: null, screen: 'loading' };
+
+const screens = {};
+function showScreen(name) {
+  UI.screen = name;
+  Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
+  $('#hud').classList.toggle('hidden', name !== 'fight');
+  $('#touch').classList.toggle('hidden', !(name === 'fight' && TOUCH));
+  $('#pause').classList.add('hidden');
+  if (name === 'menu') MUSIC.play('menu');
+  if (name === 'select') { MUSIC.play('menu'); renderSelect(); }
+}
+
+/* ---------- شاشة الاختيار ---------- */
+let previewRAF = 0, pvT = 0;
+
+function buildSelectGrid() {
+  const grid = $('#selGrid');
+  grid.innerHTML = '';
+  for (const id of Object.keys(ASSETS.roster)) {
+    const c = ASSETS.roster[id];
+    const card = document.createElement('button');
+    card.className = 'card';
+    card.dataset.id = id;
+    card.innerHTML = `<span class="pick"></span><div class="pimg" style="background-image:url('${c.portrait}')"></div><b>${c.name}</b>`;
+    card.addEventListener('mouseenter', () => { UI.hover = id; updatePreview(); });
+    card.addEventListener('focus', () => { UI.hover = id; updatePreview(); });
+    card.addEventListener('click', () => pickChar(id));
+    grid.appendChild(card);
+  }
+}
+
+function pickChar(id) {
+  SFX.play('select');
+  UI.hover = id;
+  if (UI.picks[0] && UI.picks[1]) { UI.picks = [null, null]; UI.turn = 0; }
+  UI.picks[UI.turn] = id;
+  if (UI.mode === 'cpu' && UI.turn === 0) {
+    // الخصم يختار لوحده
+    setTimeout(() => {
+      if (UI.picks[0] && !UI.picks[1]) {
+        const others = Object.keys(ASSETS.roster).filter(x => x !== UI.picks[0]);
+        UI.picks[1] = pick(others);
+        renderSelect();
+        SFX.play('confirm');
+      }
+    }, 420);
+  } else if (UI.turn === 0) {
+    UI.turn = 1;
+  }
+  renderSelect();
+  updatePreview();
+  SFX.play('confirm');
+}
+
+function renderSelect() {
+  $$('#selGrid .card').forEach(card => {
+    const id = card.dataset.id;
+    card.classList.toggle('p1', UI.picks[0] === id);
+    card.classList.toggle('p2', UI.picks[1] === id);
+    card.classList.toggle('sel', UI.hover === id);
+    const p = card.querySelector('.pick');
+    p.textContent = UI.picks[0] === id ? '١' : UI.picks[1] === id ? '٢' : '';
+  });
+  const n1 = UI.picks[0] ? ASSETS.roster[UI.picks[0]].name : '—';
+  const n2 = UI.picks[1] ? ASSETS.roster[UI.picks[1]].name : '—';
+  $('#slot1').innerHTML = `<span>لاعب ١</span><b>${n1}</b>`;
+  $('#slot2').innerHTML = `<span>${UI.mode === 'cpu' ? 'الكمبيوتر' : 'لاعب ٢'}</span><b>${n2}</b>`;
+  $('#btnStart').disabled = !(UI.picks[0] && UI.picks[1]);
+  $('#selTurn').textContent = UI.picks[0] && UI.picks[1] ? 'جاهزين' : (UI.turn === 0 ? 'لاعب ١ يختار' : 'لاعب ٢ يختار');
+  updatePreview();
+}
+
+function updatePreview() {
+  const id = UI.hover || UI.picks[0] || Object.keys(ASSETS.roster)[0];
+  if (!id) return;
+  const c = ASSETS.roster[id];
+  $('#pvName').textContent = c.name;
+  $('#pvTag').textContent = UI.picks[0] === id ? 'لاعب ١' : UI.picks[1] === id ? 'لاعب ٢' : 'استعراض';
+  $('#pvStats').innerHTML = `<span>الطول ${ASSETS.maxH || c.h}</span><span>١٢ حركة</span>`;
+  const moves = ASSETS.reg[id];
+  $('#pvMoves').innerHTML = Object.keys(moves).map(k => `<span>${MOVE_AR[k] || k}</span>`).join('');
+  startPreviewAnim(id);
+}
+
+function startPreviewAnim(id) {
+  cancelAnimationFrame(previewRAF);
+  const cv = $('#pvcanvas');
+  const ctx = cv.getContext('2d');
+  const img = ASSETS.chars[id];
+  const moves = ASSETS.reg[id];
+  const def = ASSETS.roster[id];
+  pvT = 0;
+  let last = performance.now();
+  const step = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    pvT += dt;
+    const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    // خلفية
+    const g = ctx.createRadialGradient(W / 2, H * 0.42, 20, W / 2, H * 0.5, H * 0.75);
+    g.addColorStop(0, 'rgba(229,37,125,.30)');
+    g.addColorStop(1, 'rgba(20,6,30,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // حلقة
+    ctx.strokeStyle = 'rgba(255,209,102,.25)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(W / 2, H - 42, W * 0.32, 16, 0, 0, 7); ctx.stroke();
+    const m = moves.idle;
+    const dur = m.dur / 1000;
+    const tt = pvT % dur;
+    let acc = 0, idx = 0;
+    for (let i = 0; i < m.frame_ms.length; i++) { acc += m.frame_ms[i] / 1000; if (tt < acc) { idx = i; break; } idx = i; }
+    const sc = (H * 0.80) / (def.h);
+    const dx = (m.dx && m.dx[idx]) || 0;
+    ctx.save();
+    ctx.translate(W / 2, H - 38);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, idx * 256, m.row * 256, 256, 256, (-128 + dx) * sc, -252 * sc, 256 * sc, 256 * sc);
+    ctx.restore();
+    previewRAF = requestAnimationFrame(step);
+  };
+  previewRAF = requestAnimationFrame(step);
+}
+
+/* ---------- الإعدادات ---------- */
+function bindSeg(sel, key, cast = v => v) {
+  const box = $(sel);
+  const sync = () => $$('button', box).forEach(b => b.classList.toggle('on', String(SETTINGS[key]) === b.dataset.v));
+  $$('button', box).forEach(b => b.addEventListener('click', () => {
+    SETTINGS[key] = cast(b.dataset.v);
+    saveSettings(); applySettings(); sync(); SFX.play('ui');
+  }));
+  sync();
+  return sync;
+}
+function buildStagePicker() {
+  const box = $('#setStage');
+  if (!box) return;
+  const list = ASSETS.stages || [];
+  box.innerHTML = '';
+  const add = (v, label) => {
+    const b = document.createElement('button');
+    b.dataset.v = v; b.textContent = label;
+    b.addEventListener('click', () => { SETTINGS.stage = v; saveSettings(); buildStagePicker(); SFX.play('ui'); });
+    box.appendChild(b);
+  };
+  add('random', 'عشوائي');
+  list.forEach(st => add(st.id, st.name));
+  $$('button', box).forEach(b => b.classList.toggle('on', (SETTINGS.stage || 'random') === b.dataset.v));
+}
+
+function applySettings() {
+  TOUCH = SETTINGS.touch === 'on' || (SETTINGS.touch === 'auto' && TOUCH_CAPABLE);
+  if ($('#touch')) $('#touch').classList.toggle('hidden', !(UI.screen === 'fight' && TOUCH));
+  SFX.setEnabled(SETTINGS.sound);
+  SFX.setVolume(SETTINGS.volume);
+  MUSIC.setEnabled(SETTINGS.music);
+  MUSIC.setVolume(SETTINGS.volume * 0.55);
+}
+function bindSettingsUI() {
+  bindSeg('#setSound', 'sound', v => v === 'on');
+  bindSeg('#setMusic', 'music', v => v === 'on');
+  bindSeg('#setDiff', 'diff');
+  bindSeg('#setRounds', 'rounds', v => parseInt(v, 10));
+  bindSeg('#setShake', 'shake', v => v === 'on');
+  bindSeg('#setTouch', 'touch', v => v);
+  buildStagePicker();
+  const vol = $('#setVol');
+  vol.value = Math.round(SETTINGS.volume * 100);
+  vol.addEventListener('input', () => { SETTINGS.volume = vol.value / 100; saveSettings(); applySettings(); });
+}
+
+/* ---------- الإدخال ---------- */
+const KEYS = {
+  KeyA: [0, 'left'], KeyD: [0, 'right'], KeyW: [0, 'up'], KeyS: [0, 'down'],
+  KeyF: [0, 'light'], KeyG: [0, 'special1'], KeyH: [0, 'special2'], KeyR: [0, 'ult'], KeyQ: [0, 'dash'],
+  ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'], ArrowUp: [1, 'up'], ArrowDown: [1, 'down'],
+  KeyK: [1, 'light'], KeyL: [1, 'special1'], Semicolon: [1, 'special2'], KeyO: [1, 'ult'], KeyI: [1, 'dash']
+};
+const TOUCH_CAPABLE = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer: coarse)').matches;
+let TOUCH = TOUCH_CAPABLE;
+
+let match = null;
+
+function fighterFor(player) { return player === 0 ? (match && match.p1) : (match && match.p2); }
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); e.preventDefault(); return; }
+  if (UI.screen === 'select') {
+    if (e.code === 'KeyA' || e.code === 'KeyD') { cyclePick(e.code === 'KeyA' ? -1 : 1); e.preventDefault(); return; }
+    if (e.code === 'KeyF' || e.code === 'KeyK') { confirmPick(); e.preventDefault(); return; }
+  }
+  const k = KEYS[e.code];
+  if (!k || !match || UI.screen !== 'fight') return;
+  e.preventDefault();
+  const f = fighterFor(k[0]);
+  if (!f) return;
+  const act = k[1];
+  if (act === 'left' || act === 'right' || act === 'down') { f.input[act] = true; return; }
+  if (act === 'up') { f.input.up = true; return; }
+  if (e.repeat) return;
+  if (act === 'dash') f.request('dash');
+  else if (act === 'light') f.request(f.isAttacking() && f.act && f.act.data.cancel ? f.act.data.cancel[0] : 'punch1');
+  else f.request(act);
+});
+
+window.addEventListener('keyup', e => {
+  const k = KEYS[e.code];
+  if (!k || !match) return;
+  const f = fighterFor(k[0]);
+  if (!f) return;
+  const act = k[1];
+  if (act === 'up') f.input.up = false;
+  else if (act in f.input) f.input[act] = false;
+});
+
+function cyclePick(d) {
+  const ids = Object.keys(ASSETS.roster);
+  const cur = UI.hover || UI.picks[UI.turn] || ids[0];
+  let i = ids.indexOf(cur) + d;
+  i = (i + ids.length) % ids.length;
+  UI.hover = ids[i];
+  renderSelect();
+  SFX.play('ui');
+}
+function confirmPick() {
+  pickChar(UI.hover || UI.picks[UI.turn] || Object.keys(ASSETS.roster)[0]);
+}
+
+/* لمس */
+function bindTouch() {
+  if (!TOUCH) return;
+  $$('#touch .tbtn').forEach(btn => {
+    const act = btn.dataset.act;
+    const on = (e) => {
+      e.preventDefault();
+      btn.classList.add('press');
+      const f = match && match.p1;
+      if (!f) return;
+      if (act === 'left' || act === 'right' || act === 'down') f.input[act] = true;
+      else if (act === 'up') f.input.up = true;
+      else if (act === 'dash') f.request('dash');
+      else if (act === 'light') f.request('punch1');
+      else f.request(act);
+    };
+    const off = (e) => {
+      e.preventDefault();
+      btn.classList.remove('press');
+      const f = match && match.p1;
+      if (!f) return;
+      if (act === 'left' || act === 'right' || act === 'down') f.input[act] = false;
+      if (act === 'up') f.input.up = false;
+    };
+    btn.addEventListener('pointerdown', on);
+    btn.addEventListener('pointerup', off);
+    btn.addEventListener('pointercancel', off);
+    btn.addEventListener('pointerleave', off);
+  });
+}
+
+/* ---------- بدء المباراة ---------- */
+function attachFrames(f) {
+  if (!f) return;
+  const set = ASSETS.frames && ASSETS.frames[f.id];
+  f.frames = (set && Object.keys(set).length) ? set : null;
+}
+
+function startMatch() {
+  setTimeout(() => { if (match) { attachFrames(match.p1); attachFrames(match.p2); } }, 0);
+  // اسم زر مهارة ٢ على التابلت حسب الشخصية (نعنع = قطة)
+  { const tb = document.querySelector('.tbtn.atk.a3');
+    if (tb) { const id0 = UI.picks[0]; const pt = id0 ? ((ASSETS.reg[id0].special2 || {}).proj || PROJ_TYPE[id0] || ((ASSETS.reg[id0].special2 || {}).src === 'catthrow' ? 'cat' : null)) : null;
+      tb.textContent = PROJ_LABEL[pt] || 'مهارة ٢'; } }
+  if (!UI.picks[0] || !UI.picks[1]) return;
+  match = new Match({
+    p1: UI.picks[0], p2: UI.picks[1], mode: UI.mode,
+    difficulty: SETTINGS.diff, rounds: SETTINGS.rounds, stage: SETTINGS.stage
+  });
+  $('#name1').textContent = match.p1.name;
+  $('#name2').textContent = match.p2.name;
+  $('#combo1').classList.remove('show');
+  $('#combo2').classList.remove('show');
+  showScreen('fight');
+  SFX.boot();
+  SFX.play('confirm');
+}
+
+function onMatchOver(m) {
+  setTimeout(() => {
+    if (!match || match !== m) return;
+    const p1w = m.result === 'p1', p2w = m.result === 'p2';
+    $('#resultTitle').textContent = m.result === 'draw' ? 'تعادل' : `${p1w ? m.p1.name : m.p2.name} كسب`;
+    $('#resultSub').textContent = `${m.p1.name} ${m.wins[0]} — ${m.wins[1]} ${m.p2.name}`;
+    showScreen('result');
+    MUSIC.play('menu');
+  }, 900);
+}
+
+function togglePause() {
+  if (UI.screen !== 'fight' || !match) return;
+  match.paused = !match.paused;
+  $('#pause').classList.toggle('hidden', !match.paused);
+}
+
+/* ---------- HUD ---------- */
+function updateHUD() {
+  if (!match) return;
+  const { p1, p2 } = match;
+  $('#hp1').style.width = (p1.hp / p1.maxhp * 100) + '%';
+  $('#ghost1').style.width = (p1.hp / p1.maxhp * 100) + '%';
+  $('#hp2').style.width = (p2.hp / p2.maxhp * 100) + '%';
+  $('#ghost2').style.width = (p2.hp / p2.maxhp * 100) + '%';
+  $('#hp1').parentElement.classList.toggle('low', p1.hp < 30);
+  $('#hp2').parentElement.classList.toggle('low', p2.hp < 30);
+  for (const [id, f] of [['#meter1', p1], ['#meter2', p2]]) {
+    const segs = $$('i', $(id));
+    segs.forEach((s, i) => s.classList.toggle('on', i === 2 ? f.meter >= 99.9 : f.meter >= (i + 1) * 33.4));
+    $(id).classList.toggle('full', f.meter >= 99.9);
+  }
+  $('#timer').textContent = Math.ceil(match.timer);
+  const pips = (n, el) => {
+    el.innerHTML = '';
+    for (let i = 0; i < match.needWins; i++) {
+      const s = document.createElement('i');
+      if (i < n) s.className = 'on';
+      el.appendChild(s);
+    }
+  };
+  pips(match.wins[0], $('#pips1'));
+  pips(match.wins[1], $('#pips2'));
+  const c1 = $('#combo1'), c2 = $('#combo2');
+  const showCombo = (el, f) => {
+    if (f.combo >= 2) { el.textContent = '×' + f.combo; el.classList.add('show'); }
+    else el.classList.remove('show');
+  };
+  showCombo(c1, p1); showCombo(c2, p2);
+}
+
+/* ---------- الحلقة الرئيسية ---------- */
+const canvas = $('#game');
+const ctx = canvas.getContext('2d');
+
+let acc = 0, lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000);
+  lastT = now;
+  if (match && UI.screen === 'fight') {
+    acc += dt;
+    let guard = 0;
+    while (acc >= STEP && guard++ < 5) {
+      match.update(STEP);
+      acc -= STEP;
+    }
+    if (!SETTINGS.shake) match.shake = 0;
+    match.render(ctx);
+    updateHUD();
+  } else {
+    acc = 0;
+  }
+  requestAnimationFrame(loop);
+}
+
+function pickStage(pref) {
+  const list = ASSETS.stages || [];
+  if (!list.length) return null;
+  if (pref && pref !== 'random') { const f = list.find(s => s.id === pref); if (f) return f; }
+  return pick(list);
+}
+
+/* ---------- مقاس الشاشة ---------- */
+function layout() {
+  const stage = $('#stage');
+  const w = window.innerWidth, h = window.innerHeight;
+  const sCover = Math.max(w / VW, h / VH), sContain = Math.min(w / VW, h / VH);
+  const s = (sCover / sContain) <= 1.12 ? sCover : sContain;
+  stage.style.width = Math.round(VW * s) + 'px';
+  stage.style.height = Math.round(VH * s) + 'px';
+}
+window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 150));
+
+/* ---------- تشغيل ---------- */
+async function boot() {
+  layout();
+  loadSettings();
+  bindSettingsUI();
+  applySettings();
+
+  screens.loading = $('#scr-loading');
+  screens.menu = $('#scr-menu');
+  screens.select = $('#scr-select');
+  screens.settings = $('#scr-settings');
+  screens.help = $('#scr-help');
+  screens.result = $('#scr-result');
+  screens.fight = document.createElement('div');   // شاشة فارغة للقتال
+  screens.fight.className = 'screen';
+
+  MUSIC.init();
+  SFX.boot();
+
+  await SFX.loadManifest();
+
+  const fill = $('#loadfill'), txt = $('#loadtxt');
+  try {
+    await loadAssets(p => {
+      fill.style.width = (p * 100).toFixed(0) + '%';
+      txt.textContent = p < 0.98 ? `بنجهّز الشخصيات… ${(p * 100) | 0}%` : 'جاهز!';
+    });
+  } catch (e) {
+    txt.textContent = 'فيه ملف ناقص… جرّب تحديث الصفحة';
+    return;
+  }
+  buildSelectGrid();
+  showScreen('menu');
+  requestAnimationFrame(loop);
+
+  // الموسيقى بتبدأ بأول لمسة
+  const kick = () => {
+    SFX.boot();
+    if (UI.screen === 'menu') MUSIC.play('menu');
+    window.removeEventListener('pointerdown', kick);
+    window.removeEventListener('keydown', kick);
+  };
+  window.addEventListener('pointerdown', kick);
+  window.addEventListener('keydown', kick);
+  MUSIC.play('menu');
+
+  // أزرار
+  $('#btn-play').addEventListener('click', () => { SFX.play('confirm'); UI.picks = [null, null]; UI.turn = 0; showScreen('select'); });
+  $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
+  $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });
+  $$('[data-nav]').forEach(b => b.addEventListener('click', () => { SFX.play('ui'); showScreen(b.dataset.nav); }));
+  $$('.mode').forEach(b => b.addEventListener('click', () => {
+    UI.mode = b.dataset.mode;
+    $$('.mode').forEach(x => x.classList.toggle('active', x === b));
+    UI.picks = [null, null]; UI.turn = 0;
+    renderSelect(); SFX.play('ui');
+  }));
+  $('#btnRandom').addEventListener('click', () => {
+    const ids = Object.keys(ASSETS.roster);
+    UI.picks = [pick(ids), null]; UI.turn = 1; UI.hover = UI.picks[0];
+    renderSelect();
+    setTimeout(() => { UI.picks[1] = pick(ids.filter(x => x !== UI.picks[0])); renderSelect(); SFX.play('confirm'); }, 300);
+  });
+  $('#btnStart').addEventListener('click', startMatch);
+  $('#btnRematch').addEventListener('click', () => { SFX.play('confirm'); startMatch(); });
+  $('#btnChangeChar').addEventListener('click', () => { SFX.play('ui'); UI.picks = [null, null]; UI.turn = 0; showScreen('select'); });
+  $('#btnToMenu').addEventListener('click', () => { SFX.play('ui'); match = null; showScreen('menu'); });
+  $('#pausebtn').addEventListener('click', togglePause);
+  $$('[data-pause]').forEach(b => b.addEventListener('click', () => {
+    const a = b.dataset.pause;
+    if (a === 'resume') togglePause();
+    if (a === 'restart') { togglePause(); startMatch(); }
+    if (a === 'menu') { match = null; $('#pause').classList.add('hidden'); showScreen('menu'); }
+  }));
+  bindTouch();
+
+  // حماية: أي تفاعل يشغّل الصوت
+  document.addEventListener('pointerdown', () => { if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume(); }, { passive: true });
+}
+
+window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW };
+boot();
