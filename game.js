@@ -958,7 +958,7 @@ class Cat {
     this.owner = owner;
     this.facing = owner.facing;
     this.x = owner.x + owner.facing * 90;
-    this.y = owner.y - owner.bodyH * 0.55;
+    this.y = owner.y - owner.bodyH * 0.82;   // القطة بتطير على وش الخصم
     this.vx = owner.facing * 720;
     this.t = 0;
     this.dead = false;
@@ -992,7 +992,9 @@ class Cat {
       const n = cf.frames.length;
       const i = Math.min(n - 1, Math.floor(this.t * (cf.fps || 10)) % n);
       const fr = cf.frames[i];
-      const sc = (S / 256) * 220 * (cf.scale || 1) * (cf.fs || 1);
+      // الحجم: ٤٢٪ من طول الشخصية (اللي بيترسم بنفس الطول لكل الشخصيات) — مش رقم ثابت للأطلس القديم
+      const catH = (ASSETS.maxH || 186) * S * 0.42;
+      const sc = (catH / (cf.contentH || 240)) * (cf.scale || 1) * (cf.fs || 1);
       ctx.save();
       ctx.translate(this.x, this.y);
       if (this.facing < 0) ctx.scale(-1, 1);
