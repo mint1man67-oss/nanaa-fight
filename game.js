@@ -429,7 +429,7 @@ class Fighter {
     this.hitDone = false;
     this.vx = 0;
     SFX.play(a.sfx);
-    if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.85 });   // صرخة الالتميت
+    if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.45 });   // صرخة الالتميت (واطية)
     return true;
   }
 
@@ -468,7 +468,7 @@ class Fighter {
         return dmg;                                        // الضرر بيمشي، لكن الحركة بتكمل
       }
     }
-    if (this.dmgVoiceCD <= 0) { this.dmgVoiceCD = 0.6; SFX.play('voice-' + this.id + '-dmg', { gain: 0.75 }); }
+    if ((a.heavy || a.ult) && this.dmgVoiceCD <= 0) { this.dmgVoiceCD = 0.8; SFX.play('voice-' + this.id + '-dmg', { gain: 0.6 }); }
     this.hitstun = a.hitstun;
     this.queued.length = 0;                                // مفيش بافر بيطلع بعد الضربة
     this.state = 'hit';
