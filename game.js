@@ -343,10 +343,11 @@ class Fighter {
     ctx.imageSmoothingEnabled = false;      // بكسل حاد بدون تبهيج
     ctx.scale(this.facing < 0 ? -this.k : this.k, this.k);
     const fm = this.frames && this.frames[this.move];
-    if (fm && fm.imgs[idx]) {
-      // فريم مستقل: بيترسم بنفس الارتكاز وبمقاس ثابت زي الأطلس بالظبط
-      const im = fm.imgs[idx];
-      ctx.drawImage(im, -fm.ax * S, -fm.ay * S, im.width * S, im.height * S);
+    if (fm && fm.frames[idx]) {
+      // فريم مستقل: كل فريم بيرسم بارتكازه الخاص (خط القدمين) وبمقاس محسوب من الطول الأصلي
+      const fr = fm.frames[idx];
+      const sc = S * (fm.scale || 1);
+      ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
     } else {
       ctx.drawImage(this.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
     }
@@ -698,13 +699,20 @@ async function loadFrameSets() {
     ASSETS.frames[cid] = {};
     for (const [mv, m] of Object.entries(ch.moves || {})) {
       jobs.push((async () => {
-        const imgs = await Promise.all((m.frames || []).map(f => loadImg(base + cid + '/' + f)));
+        // كل فريم ممكن يكون صورة مستقلة بمقاسها وارتكازها، أو اسم ملف بسيط
+        const list = m.frames || [];
+        const imgs = await Promise.all(list.map(f => loadImg(base + cid + '/' + (typeof f === 'string' ? f : f.file))));
         if (!imgs.length || imgs.some(i => !i)) return;      // مجموعة ناقصة: نسيب الأطلس لهذه الحركة
         const fps = m.fps || 10, loop = !!m.loop;
         const frame_ms = imgs.map(() => 1000 / fps);
+        const frames = imgs.map((im, i) => {
+          const f = list[i];
+          if (typeof f === 'string') return { img: im, ax: anchor[0], ay: anchor[1], w: im.width, h: im.height };
+          return { img: im, ax: f.ax, ay: f.ay, w: f.w || im.width, h: f.h || im.height };
+        });
         ASSETS.frames[cid][mv] = {
-          imgs, loop, fps, frame_ms, dur: frame_ms.reduce((a, b) => a + b, 0),
-          ax: (m.anchor && m.anchor[0]) || anchor[0], ay: (m.anchor && m.anchor[1]) || anchor[1]
+          frames, loop, fps, frame_ms, dur: frame_ms.reduce((a, b) => a + b, 0),
+          scale: ch.scale || (ch.height ? ((ASSETS.roster[cid] && ASSETS.roster[cid].h) || ch.height) / ch.height : 1)
         };
       })());
     }
