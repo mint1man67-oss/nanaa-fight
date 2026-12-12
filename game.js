@@ -316,6 +316,7 @@ class Fighter {
     this.atlas = ASSETS.chars[id];
     this.moves = ASSETS.reg[id];
     this.frames = null;      // يتحدد بعد تحميل الفريمات المستقلة (لو موجودة)
+    this.framesOnly = !!(ASSETS.framesOnly && ASSETS.framesOnly[id]);   // ممنوع ترجع لأطلس شخصية تانية
     const s2 = this.moves.special2 || {};
     this.projType = s2.proj || PROJ_TYPE[id] || (s2.src === 'catthrow' ? 'cat' : null);   // نعنع: قطة، ليفو: كود، الباقي مفيش
     this.catMove = this.projType === 'cat';
@@ -439,6 +440,12 @@ class Fighter {
       const fr = fm.frames[idx];
       const sc = S * (fm.scale || 1) * (fm.fs || 1);
       ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
+    } else if (this.framesOnly && this.frames && this.frames.idle) {
+      // شخصية بفريمات مستقلة: الحركة مش موجودة؟ نرسم من فريماتها هي (idle) — مش أطلس شخصية تانية
+      const own = this.frames.idle;
+      const fr = own.frames[Math.min(idx, own.frames.length - 1)];
+      const sc = S * (own.scale || 1) * (own.fs || 1);
+      if (fr) ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
     } else {
       ctx.drawImage(this.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
     }
@@ -650,7 +657,7 @@ class Fighter {
 
       case 'dash':
         if (this.mt >= this.moveLen) { this.state = this.onGround ? 'idle' : 'jump'; this.setMove(this.onGround ? 'idle' : 'jump'); }
-        if (this.invuln > 0.05 && Math.random() < 0.6) this.afterimages.push({ x: this.x, y: this.y, move: this.move, mt: this.mt, facing: this.facing, life: 0.22 });
+        if (QUAL.ghost && this.invuln > 0.05 && Math.random() < 0.6) this.afterimages.push({ x: this.x, y: this.y, move: this.move, mt: this.mt, facing: this.facing, life: 0.22 });
         break;
 
       case 'ko':
@@ -724,12 +731,14 @@ function rectHit(a, b) {
 const FX = { parts: [], rings: [], floats: [] };
 
 function spawnDust(x, y, n = 6) {
+  n = Math.max(1, Math.round(n * QUAL.parts));
   for (let i = 0; i < n; i++) FX.parts.push({
     x: x + rnd(-22, 22), y: y - rnd(0, 8), vx: rnd(-90, 90), vy: rnd(-70, -10),
     life: rnd(0.25, 0.5), max: 0.5, r: rnd(2, 5), c: 'rgba(220,200,235,'
   });
 }
 function spawnSparks(x, y, dir, n = 12, color = '255,209,102') {
+  n = Math.max(1, Math.round(n * QUAL.parts));
   for (let i = 0; i < n; i++) {
     const a = rnd(-0.9, 0.9);
     FX.parts.push({
@@ -746,6 +755,7 @@ function spawnFloat(x, y, text, color = '#ffd166') {
 }
 
 function updateFX(dt) {
+  if (FX.parts.length > 300) FX.parts.splice(0, FX.parts.length - 300);
   FX.parts = FX.parts.filter(p => {
     p.life -= dt;
     p.vy += 1500 * dt;
@@ -826,8 +836,10 @@ async function loadFrameSets() {
     im.src = src;
   });
   const jobs = [];
+  ASSETS.framesOnly = ASSETS.framesOnly || {};
   for (const [cid, ch] of Object.entries(idx.characters)) {
     ASSETS.frames[cid] = {};
+    if (ch.framesOnly) ASSETS.framesOnly[cid] = true;   // شخصية كل حركاتها من فريماتها هي
     for (const [mv, m] of Object.entries(ch.moves || {})) {
       jobs.push((async () => {
         // كل فريم ممكن يكون صورة مستقلة بمقاسها وارتكازها، أو اسم ملف بسيط
@@ -1636,12 +1648,14 @@ class Match {
    8) الواجهة و الحالة
    ========================================================================== */
 
-const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', stage: 'random' };
+const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', control: 'both', quality: 'high', stage: 'random' };
 const SKEY = 'nanaa-fight-settings-v1';
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SKEY) || '{}');
     Object.assign(SETTINGS, s);
+    // ترقية الإعدادات القديمة: وضع التحكم بقى له خيار مستقل
+    if (!s.control) SETTINGS.control = s.touch === 'on' ? 'touch' : s.touch === 'off' ? 'keys' : 'both';
   } catch (e) { }
 }
 function saveSettings() {
@@ -1680,7 +1694,7 @@ function buildSelectGrid() {
     card.addEventListener('mouseenter', hoverOn);
     card.addEventListener('focus', hoverOn);
     card.addEventListener('click', () => pickChar(id));
-    (i < 5 ? top : bot).appendChild(card);
+    (i < 6 ? top : bot).appendChild(card);
   });
 }
 
@@ -1817,8 +1831,16 @@ function buildStagePicker() {
   $$('button', box).forEach(b => b.classList.toggle('on', (SETTINGS.stage || 'random') === b.dataset.v));
 }
 
+const QUAL = { parts: 1, ghost: true };
+function applyQuality() {
+  const q = SETTINGS.quality || 'high';
+  QUAL.parts = q === 'low' ? 0.25 : q === 'mid' ? 0.6 : 1;
+  QUAL.ghost = q !== 'low';
+  if (document.body) document.body.dataset.q = q;
+}
 function applySettings() {
-  TOUCH = SETTINGS.touch === 'on' || (SETTINGS.touch === 'auto' && TOUCH_CAPABLE);
+  applyQuality();
+  TOUCH = SETTINGS.control === 'touch' || (SETTINGS.control === 'both' && TOUCH_CAPABLE);
   if ($('#touch')) $('#touch').classList.toggle('hidden', !(UI.screen === 'fight' && TOUCH));
   SFX.setEnabled(SETTINGS.sound);
   SFX.setVolume(SETTINGS.volume);
@@ -1831,7 +1853,8 @@ function bindSettingsUI() {
   bindSeg('#setDiff', 'diff');
   bindSeg('#setRounds', 'rounds', v => parseInt(v, 10));
   bindSeg('#setShake', 'shake', v => v === 'on');
-  bindSeg('#setTouch', 'touch', v => v);
+  bindSeg('#setControl', 'control', v => v);
+  bindSeg('#setQuality', 'quality', v => v);
   buildStagePicker();
   const vol = $('#setVol');
   vol.value = Math.round(SETTINGS.volume * 100);
@@ -2144,10 +2167,93 @@ async function boot() {
     });
   }
   bindTouch();
+  initMenu();
 
   // حماية: أي تفاعل يشغّل الصوت
   document.addEventListener('pointerdown', () => { if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume(); }, { passive: true });
 }
 
+
+/* ==========================================================================
+   القايمة الرئيسية: حركة (شخصيات بتتنفس + نجوم + نيون)
+   ========================================================================== */
+const MENU = { l: null, r: null, t: 0, swapT: 0, parts: [] };
+function menuFrameSet(id) {
+  const f = ASSETS.frames && ASSETS.frames[id];
+  const set = f && f.idle;
+  return set && set.frames && set.frames.length ? set : null;
+}
+function menuDrawChar(cv, id, t) {
+  const set = menuFrameSet(id);
+  if (!set) return false;
+  const fps = set.fps || 8;
+  let idx = Math.floor((t || 0) * fps) % set.frames.length;
+  if (!(idx >= 0)) idx = 0;
+  const fr = set.frames[idx];
+  if (!fr) { window.__menuErr = { id, t, idx, len: set.frames.length, fps }; return false; }
+  const cw = Math.max(fr.ax, fr.w - fr.ax) * 2;
+  if (cv.width !== cw || cv.height !== fr.ay) { cv.width = cw; cv.height = fr.ay; }
+  // الطول على الشاشة بيتناسب مع طول الفريم نفسه: نعنع الصغنن يفضل أقصر من الكل
+  const baseH = Math.min(window.innerHeight * 0.58, 430);
+  const hCss = Math.round(baseH * fr.ay / 800);
+  if (cv.dataset.h !== String(hCss)) { cv.dataset.h = String(hCss); cv.style.height = hCss + 'px'; }
+  const ctx2 = cv.getContext('2d');
+  ctx2.clearRect(0, 0, cv.width, cv.height);
+  ctx2.drawImage(fr.img, cw / 2 - fr.ax, 0, fr.w, fr.h);
+  return true;
+}
+function menuPool() {
+  const ids = Object.keys(ASSETS.roster || {}).filter(id => menuFrameSet(id) && id !== 'cats');
+  return ids.length ? ids : [];
+}
+function menuPick(pool, not) {
+  const list = pool.filter(id => id !== not);
+  return list[Math.floor(Math.random() * list.length)] || pool[0];
+}
+function initMenu() {
+  const cvL = $('#menuCharL'), cvR = $('#menuCharR'), fx = $('#menuFx');
+  if (!cvL || !cvR || !fx) return;
+  const fctx = fx.getContext('2d');
+  let seed = 20260801; const rnd2 = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 150; i++) MENU.parts.push({
+    x: rnd2() * 1280, y: rnd2() * 720, r: 0.6 + rnd2() * 1.9,
+    vy: -4 - rnd2() * 12, vx: -4 + rnd2() * 8, a: 0.2 + rnd2() * 0.7, ph: rnd2() * 6.28
+  });
+  const pool = menuPool();
+  if (!pool.length) return;
+  MENU.l = pool[0]; MENU.r = pool[1] || pool[0];
+  let last = performance.now();
+  const step = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (UI.screen === 'menu') {
+      MENU.t += dt; MENU.swapT += dt;
+      menuDrawChar(cvL, MENU.l, MENU.t);
+      menuDrawChar(cvR, MENU.r, MENU.t + 0.37);
+      // نجوم و جزيئات
+      fctx.clearRect(0, 0, 1280, 720);
+      for (const p of MENU.parts) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.ph += dt * 2;
+        if (p.y < -6) { p.y = 726; p.x = rnd2() * 1280; }
+        if (p.x < -6) p.x = 1286; if (p.x > 1286) p.x = -6;
+        const al = p.a * (0.55 + 0.45 * Math.sin(p.ph));
+        fctx.fillStyle = `rgba(210,235,255,${al.toFixed(3)})`;
+        fctx.beginPath(); fctx.arc(p.x, p.y, p.r, 0, 7); fctx.fill();
+      }
+      // تبديل الشخصيات كل شوية
+      if (MENU.swapT > 7) {
+        MENU.swapT = 0;
+        cvL.classList.add('fade'); cvR.classList.add('fade');
+        setTimeout(() => {
+          MENU.l = menuPick(pool, MENU.l); MENU.r = menuPick(pool, MENU.r);
+          cvL.classList.remove('fade'); cvR.classList.remove('fade');
+        }, 400);
+      }
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+window.__menu = { menuDrawChar, menuFrameSet, MENU };
 window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX, PROPS };
 boot();

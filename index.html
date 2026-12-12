@@ -87,10 +87,17 @@
 
     <!-- MAIN MENU -->
     <section id="scr-menu" class="screen">
+      <div class="menu-bg"></div>
+      <div class="menu-tint"></div>
+      <div class="menu-neon l"></div>
+      <div class="menu-neon r"></div>
+      <canvas class="menu-fx" id="menuFx" width="1280" height="720"></canvas>
+      <canvas class="menu-char" id="menuCharL"></canvas>
+      <canvas class="menu-char" id="menuCharR"></canvas>
       <div class="menu-wrap">
         <div class="title-block">
           <div class="logo big">قتال الشلة</div>
-          <div class="tagline">١٠ شخصيات · ١٢ حركة · لاعبين على نفس الجهاز</div>
+          <div class="tagline">١١ شخصية · ١٢ حركة · لاعبين على نفس الجهاز</div>
         </div>
         <nav class="menu-btns">
           <button class="btn big px primary" id="btn-play">العب</button>
@@ -146,41 +153,47 @@
 
     <!-- SETTINGS -->
     <section id="scr-settings" class="screen">
-      <div class="panel">
-        <h2>الإعدادات</h2>
-        <div class="row">
-          <label>الصوت</label>
-          <div class="seg" id="setSound"><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
+      <div class="panel pxpanel set-panel">
+        <h2 class="pause-title">الإعدادات</h2>
+        <div class="set-grid">
+          <div class="set-row">
+            <label>الصوت</label>
+            <div class="seg pxseg" id="setSound"><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
+          </div>
+          <div class="set-row">
+            <label>الموسيقى</label>
+            <div class="seg pxseg" id="setMusic"><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
+          </div>
+          <div class="set-row wide">
+            <label>مستوى الصوت</label>
+            <input class="pxvol" type="range" id="setVol" min="0" max="100" step="5" aria-label="مستوى الصوت">
+          </div>
+          <div class="set-row">
+            <label>وضع التحكم</label>
+            <div class="seg pxseg" id="setControl"><button data-v="both">الاثنين</button><button data-v="touch">لمس بس</button><button data-v="keys">كيبورد بس</button></div>
+          </div>
+          <div class="set-row">
+            <label>جودة الرسم</label>
+            <div class="seg pxseg" id="setQuality"><button data-v="high">عالية</button><button data-v="mid">متوسطة</button><button data-v="low">منخفضة</button></div>
+          </div>
+          <div class="set-row">
+            <label>مستوى الكمبيوتر</label>
+            <div class="seg pxseg" id="setDiff"><button data-v="easy">سهل</button><button data-v="normal">عادي</button><button data-v="hard">صعب</button></div>
+          </div>
+          <div class="set-row">
+            <label>عدد الجولات</label>
+            <div class="seg pxseg" id="setRounds"><button data-v="1">جولة</button><button data-v="3">أفضل من ٣</button></div>
+          </div>
+          <div class="set-row wide">
+            <label>المرحلة</label>
+            <div class="seg pxseg" id="setStage"></div>
+          </div>
+          <div class="set-row">
+            <label>اهتزاز الشاشة</label>
+            <div class="seg pxseg" id="setShake"><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
+          </div>
         </div>
-        <div class="row">
-          <label>الموسيقى</label>
-          <div class="seg" id="setMusic"><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
-        </div>
-        <div class="row">
-          <label>مستوى الكمبيوتر</label>
-          <div class="seg" id="setDiff"><button data-v="easy">سهل</button><button data-v="normal">عادي</button><button data-v="hard">صعب</button></div>
-        </div>
-        <div class="row">
-          <label>عدد الجولات</label>
-          <div class="seg" id="setRounds"><button data-v="1">جولة واحدة</button><button data-v="3">أفضل من ٣</button></div>
-        </div>
-        <div class="row">
-          <label>المرحلة</label>
-          <div class="seg" id="setStage"></div>
-        </div>
-        <div class="row">
-          <label>أزرار اللمس</label>
-          <div class="seg" id="setTouch"><button data-v="auto">تلقائي</button><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
-        </div>
-        <div class="row">
-          <label>اهتزاز الشاشة</label>
-          <div class="seg" id="setShake"><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
-        </div>
-        <div class="row">
-          <label>مستوى الصوت</label>
-          <input type="range" id="setVol" min="0" max="100" step="5">
-        </div>
-        <div class="panel-foot"><button class="btn" data-nav="menu">تمام</button></div>
+        <div class="panel-foot"><button class="btn px primary" data-nav="menu">رجوع</button></div>
       </div>
     </section>
 
