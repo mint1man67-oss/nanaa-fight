@@ -272,6 +272,7 @@ async function loadAssets(onProgress) {
   await loadFrameSets();
   await loadCodeArt();
   await loadProps();
+  await loadFXSheets();
   onProgress(1);
 }
 
@@ -606,7 +607,7 @@ class Fighter {
         this.y = GROUND; this.vy = 0; this.onGround = true;
         if (this.state === 'jump') { this.state = 'idle'; this.setMove('idle'); }
         if (this.state === 'hit') { this.hitstun = Math.min(this.hitstun, 0.18); SFX.play('land'); }
-        spawnDust(this.x, GROUND, 8);
+        if (!spawnHitFx('dust', this.x, GROUND + 6, 210, 'bottom')) spawnDust(this.x, GROUND, 8);
         SFX.play('land');
       }
     }
@@ -746,7 +747,34 @@ function rectHit(a, b) {
    5) المؤثرات و الحلبة
    ========================================================================== */
 
-const FX = { parts: [], rings: [], floats: [] };
+const FX = { parts: [], rings: [], floats: [], sprites: [] };
+
+/* شيتات إفكت الإصابة المرسومة (spark-light / heavy / ult / block / dust) */
+const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [] };
+async function loadFXSheets() {
+  try {
+    const res = await fetch('assets/fx/index.json', { cache: 'force-cache' });
+    const j = await res.json();
+    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust' };
+    for (const [slug, def] of Object.entries(j)) {
+      const key = map[slug];
+      if (!key) continue;
+      const imgs = await Promise.all(def.frames.map(src => new Promise(r => {
+        const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/fx/' + src;
+      })));
+      FXS[key] = imgs.filter(Boolean);
+      FXS[key].fps = def.fps || 12;
+      FXS[key].canvas = def.canvas || 192;
+    }
+    FXS.ready = true;
+  } catch (e) { FXS.ready = false; }
+}
+function spawnHitFx(tier, x, y, size, anchor = 'center') {
+  const set = FXS[tier];
+  if (!set || !set.length) return false;
+  FX.sprites.push({ set, x, y, t: 0, fps: set.fps || 12, size, anchor });
+  return true;
+}
 
 function spawnDust(x, y, n = 6) {
   n = Math.max(1, Math.round(n * QUAL.parts));
@@ -782,10 +810,20 @@ function updateFX(dt) {
   });
   FX.rings = FX.rings.filter(r => (r.life -= dt) > 0);
   FX.floats = FX.floats.filter(f => { f.life -= dt; f.y -= 60 * dt; return f.life > 0; });
+  FX.sprites = FX.sprites.filter(s => { s.t += dt; return s.t * s.fps < s.set.length; });
 }
 
 function drawFX(ctx) {
   ctx.save();
+  for (const s of FX.sprites) {
+    const idx = Math.min(s.set.length - 1, Math.floor(s.t * s.fps));
+    const im = s.set[idx];
+    if (!im) continue;
+    const w = s.size, h = s.size * im.height / im.width;
+    const y = s.anchor === 'bottom' ? s.y - h : s.y - h / 2;
+    ctx.globalAlpha = 1;
+    ctx.drawImage(im, s.x - w / 2, y, w, h);
+  }
   for (const p of FX.parts) {
     const a = clamp(p.life / p.max, 0, 1);
     ctx.fillStyle = p.c + a.toFixed(2) + ')';
@@ -1443,7 +1481,10 @@ class Match {
     this.shake = Math.min(26, 6 + dmg * 1.5);
     this.shakeT = 0.26;
     const cx = (box.x + box.w / 2 + target.x) / 2, cy = target.y - target.bodyH * 0.6;
-    spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
+    const tier = data.ult ? 'sparkUlt' : (data.heavy ? 'sparkHeavy' : 'sparkLight');
+    const size = data.ult ? 300 : (data.heavy ? 215 : 160);
+    if (!spawnHitFx(tier, cx, cy, size)) spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
+    spawnSparks(cx, cy, attacker.facing, data.ult ? 10 : 5, data.ult ? '255,120,60' : '255,209,102');
     spawnRing(cx, cy, data.ult ? '255,140,60' : '255,209,102', 8, data.ult ? 190 : 100, data.ult ? 0.45 : 0.28);
     SFX.play(data.ult ? 'ultimate' : 'hit');
     if (data.ult || data.heavy) SFX.play('voice-' + attacker.id + '-hit', { gain: 0.7 });   // صوت الشخصية مع الضربة التقيلة بس
@@ -1455,7 +1496,8 @@ class Match {
     this.freeze = 0.04;
     this.shake = Math.max(this.shake, 5);
     this.shakeT = 0.14;
-    spawnSparks(target.x + attacker.facing * 30, target.y - target.bodyH * 0.6, attacker.facing, 7, '150,210,255');
+    const bx = target.x + attacker.facing * 30, by = target.y - target.bodyH * 0.6;
+    if (!spawnHitFx('sparkBlock', bx, by, 150)) spawnSparks(bx, by, attacker.facing, 7, '150,210,255');
     spawnFloat(target.x, target.y - target.bodyH - 10, 'دفاع', '#9fd8ff');
   }
 
