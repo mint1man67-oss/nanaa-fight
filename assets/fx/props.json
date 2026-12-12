@@ -1,0 +1,188 @@
+{
+ "mirror": [
+  {
+   "file": "assets/fx/mirror-0.webp",
+   "anchor": [
+    180,
+    711
+   ],
+   "bbox": [
+    21,
+    10,
+    319,
+    701
+   ],
+   "height": 701,
+   "size": [
+    360,
+    721
+   ]
+  },
+  {
+   "file": "assets/fx/mirror-1.webp",
+   "anchor": [
+    180,
+    711
+   ],
+   "bbox": [
+    20,
+    10,
+    320,
+    701
+   ],
+   "height": 701,
+   "size": [
+    360,
+    721
+   ]
+  }
+ ],
+ "truck_ram": [
+  {
+   "file": "assets/fx/truck-ram-0.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    79,
+    98,
+    544,
+    360
+   ],
+   "height": 360,
+   "size": [
+    654,
+    468
+   ]
+  },
+  {
+   "file": "assets/fx/truck-ram-1.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    61,
+    98,
+    560,
+    360
+   ],
+   "height": 360,
+   "size": [
+    654,
+    468
+   ]
+  },
+  {
+   "file": "assets/fx/truck-ram-2.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    26,
+    84,
+    606,
+    374
+   ],
+   "height": 374,
+   "size": [
+    654,
+    468
+   ]
+  },
+  {
+   "file": "assets/fx/truck-ram-3.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    22,
+    96,
+    614,
+    362
+   ],
+   "height": 362,
+   "size": [
+    654,
+    468
+   ]
+  }
+ ],
+ "truck_win": [
+  {
+   "file": "assets/fx/truck-win-0.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    64,
+    120,
+    538,
+    338
+   ],
+   "height": 338,
+   "size": [
+    654,
+    468
+   ]
+  },
+  {
+   "file": "assets/fx/truck-win-1.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    66,
+    120,
+    531,
+    338
+   ],
+   "height": 338,
+   "size": [
+    654,
+    468
+   ]
+  },
+  {
+   "file": "assets/fx/truck-win-2.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    39,
+    10,
+    574,
+    448
+   ],
+   "height": 448,
+   "size": [
+    654,
+    468
+   ]
+  },
+  {
+   "file": "assets/fx/truck-win-3.webp",
+   "anchor": [
+    327,
+    458
+   ],
+   "bbox": [
+    35,
+    63,
+    602,
+    395
+   ],
+   "height": 395,
+   "size": [
+    654,
+    468
+   ]
+  }
+ ]
+}

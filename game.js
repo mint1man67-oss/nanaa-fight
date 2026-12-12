@@ -47,6 +47,7 @@ const SFX = {
     // حمّل اللي موجود في الخلفية. القيمة ممكن تكون ملف واحد أو مصفوفة ملفات
     // (أكتر من جملة لنفس الحدث) و ساعتها اللعبة بتختار واحدة عشوائي كل مرة.
     for (const [name, val] of Object.entries(this.manifest)) {
+      if (name.startsWith('_')) continue;      // مفاتيح الشرح مش أصوات
       if (Array.isArray(val)) {
         const keys = val.map((u, i) => name + '#' + i);
         this.sets[name] = keys;
@@ -223,6 +224,21 @@ async function loadCodeArt() {
   CODE_ART.ready  = CODE_ART.drown.length > 0 && CODE_ART.rain.length > 0;
 }
 
+// أصول مشاهد: مراية أحمد و عربية فوكس (assets/fx/props.json)
+const PROPS = { mirror: [], truckRam: [], truckWin: [], ready: false };
+async function loadProps() {
+  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  try {
+    const r = await fetch('assets/fx/props.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    PROPS.mirror = (await Promise.all((j.mirror || []).map(f => load(f.file)))).filter(Boolean);
+    PROPS.truckRam = (await Promise.all((j.truck_ram || []).map(f => load(f.file)))).filter(Boolean);
+    PROPS.truckWin = (await Promise.all((j.truck_win || []).map(f => load(f.file)))).filter(Boolean);
+    PROPS.ready = PROPS.mirror.length > 0 || PROPS.truckRam.length > 0;
+  } catch (e) { /* مش موجود: المشاهد بتتشال و اللعبة بتكمل */ }
+}
+
 async function loadAssets(onProgress) {
   const IN = window.__INLINE;
   const j = (u, key) => IN && IN[key] ? Promise.resolve(IN[key]) : fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
@@ -255,6 +271,7 @@ async function loadAssets(onProgress) {
   // لو المجلد لسه مش موجود أو أي صورة فشلت، اللعبة تفضل شغالة على الأطلس عادي.
   await loadFrameSets();
   await loadCodeArt();
+  await loadProps();
   onProgress(1);
 }
 
@@ -310,8 +327,10 @@ class Fighter {
     this.onGround = true;
     this.isCPU = !!opts.isCPU;
     this.ai = opts.ai || null;
-    this.k = (ASSETS.maxH || def.h) / def.h;   // معامل تكبير لتوحيد الطول
-    this.bodyH = (ASSETS.maxH || def.h) * S * 0.94;
+    // توحيد الطول لكل الشخصيات… إلا الصغير: ده مرسوم أقصر و لازم يفضل أقصر
+    const smallRatio = def.small ? 0.5 : 1;
+    this.k = def.small ? 1 : (ASSETS.maxH || def.h) / def.h;
+    this.bodyH = (ASSETS.maxH || def.h) * S * 0.94 * smallRatio;
     this.halfW = 56 * this.k;
     this.state = 'idle';       // idle | walk | jump | attack | hit | block | dash | ko | win | intro
     this.move = 'idle';
@@ -325,6 +344,8 @@ class Fighter {
     this.dashCD = 0;
     this.atkCD = 0;        // كولداون الضرب: مفيش سبام
     this.dmgVoiceCD = 0;   // كولداون صوت الضرر
+    this.downT = 0;        // مرمي على الأرض (فريمات down)
+    this.carT = 0;         // متخبوط من عربية فوكس (فريمات hitcar)
     this.flash = 0;
     this.combo = 0;
     this.comboTimer = 0;
@@ -361,7 +382,47 @@ class Fighter {
   }
 
   /* ---------- رسم ---------- */
+  setDown(t) { if (this.frames && this.frames.down) { this.downT = t; this.vx = 0; } }
+  // متخبوط من عربية فوكس: فريمين hitcar قبل ما يقع على الأرض
+  setCar(t) { if (this.frames && this.frames.hitcar) { this.carT = t; this.carDur = t; this.vx = 0; } }
+
   draw(ctx, alpha = 1) {
+    // متخبوط من العربية: فريمات hitcar (٠ = لحظة الخبطة، ١ = متطير في الهوا)
+    if (this.carT > 0 && this.frames && this.frames.hitcar) {
+      const set = this.frames.hitcar;
+      const idx = this.carT > (this.carDur || 0.42) * 0.5 ? 0 : 1;
+      const fr = set.frames[Math.min(idx, set.frames.length - 1)];
+      if (fr) {
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        if (this.flash > 0) ctx.filter = `brightness(${1 + this.flash * 2.4}) saturate(${1 - this.flash * 0.8})`;
+        ctx.translate(this.x, this.y);
+        ctx.imageSmoothingEnabled = false;
+        ctx.scale(this.facing < 0 ? -S : S, S);
+        const sc = set.scale || 1;
+        ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
+        ctx.restore();
+        return;
+      }
+    }
+    // مرمي على الأرض: بنرسم فريمات down بدل الحركة الحالية
+    if (this.downT > 0 && this.frames && this.frames.down) {
+      const set = this.frames.down;
+      const idx = this.downT > 1.1 ? 0 : (this.downT > 0.45 ? 1 : 2);
+      const fr = set.frames[Math.min(idx, set.frames.length - 1)];
+      if (fr) {
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        if (this.flash > 0) ctx.filter = `brightness(${1 + this.flash * 2.4}) saturate(${1 - this.flash * 0.8})`;
+        ctx.translate(this.x, this.y);
+        ctx.imageSmoothingEnabled = false;
+        ctx.scale(this.facing < 0 ? -S : S, S);
+        const sc = set.scale || 1;
+        ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
+        ctx.restore();
+        return;
+      }
+    }
     const m = this.moves[this.move];
     if (!m) return;
     const idx = this.frameIndex();
@@ -430,6 +491,7 @@ class Fighter {
     this.vx = 0;
     SFX.play(a.sfx);
     if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.45 });   // صرخة الالتميت (واطية)
+    if (a.ult && match) match.startScene(this, this.id === 'fox' ? 'truck' : (this.id === 'ahmed' ? 'mirror' : null));
     return true;
   }
 
@@ -502,6 +564,8 @@ class Fighter {
     if (this.dashCD > 0) this.dashCD -= dt;
     if (this.atkCD > 0) this.atkCD = Math.max(0, this.atkCD - dt);
     if (this.dmgVoiceCD > 0) this.dmgVoiceCD = Math.max(0, this.dmgVoiceCD - dt);
+    if (this.downT > 0) this.downT = Math.max(0, this.downT - dt);
+    if (this.carT > 0) this.carT = Math.max(0, this.carT - dt);
     if (this.invuln > 0) this.invuln -= dt;
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
 
@@ -1130,6 +1194,7 @@ class Match {
     this.p2 = new Fighter(cfg.p2, 880, -1, { isCPU: cfg.mode === 'cpu', ai: cfg.mode === 'cpu' ? new AI(cfg.difficulty) : null });
     this.cats = [];
     this.drowns = [];   // غرق الكود (التميت ليفو)
+    this.scenes = [];   // مشاهد التميت (عربية فوكس / مراية أحمد)
     this.shake = 0; this.shakeT = 0;
     this.freeze = 0;
     this.round = 1;
@@ -1174,6 +1239,85 @@ class Match {
 
   spawnCat(f) { this.cats.push(new Cat(f)); }
   spawnCode(f) { this.cats.push(new CodeShot(f)); }
+
+  /* مشاهد التميت: عربية فوكس و مراية أحمد */
+  startScene(attacker, kind) {
+    const opp = attacker === this.p1 ? this.p2 : this.p1;
+    if (!PROPS.ready || !kind) return;
+    if (kind === 'truck' && !PROPS.truckRam.length) return;
+    if (kind === 'mirror' && !PROPS.mirror.length) return;
+    this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: kind === 'truck' ? 0.95 : 1.9, hit: false });
+  }
+  updateScenes(dt) {
+    for (const sc of this.scenes) {
+      sc.t += dt;
+      const k = sc.t / sc.dur;
+      if (sc.kind === 'truck') {
+        if (!sc.hit && k > 0.5) {
+          sc.hit = true;
+          const f = sc.owner, o = sc.target;
+          if (o && o.state !== 'ko') {
+            o.takeHit({ dmg: 9, hitstun: 0.5, knock: 420, launch: 320, meter: 0 }, f, false);
+            f.meter = clamp(f.meter + 8, 0, 100);
+            o.setCar(0.42); o.setDown(1.92);
+            this.shake = 22; this.shakeT = 0.3;
+            spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 26, '255,160,60');
+            spawnRing(o.x, o.y - o.bodyH * 0.5, '255,160,60', 12, 190, 0.4);
+          }
+        }
+      } else if (sc.kind === 'mirror') {
+        if (!sc.hit && k > 0.35) {
+          sc.hit = true;
+          const o = sc.target;
+          if (o && o.state !== 'ko') o.setDown(1.7);
+        }
+      }
+    }
+    this.scenes = this.scenes.filter(sc => sc.t < sc.dur);
+  }
+  drawScenes(ctx, front) {
+    for (const sc of this.scenes) {
+      const k = sc.t / sc.dur;
+      if (sc.kind === 'truck') {
+        if (!front) continue;
+        const f = sc.owner, o = sc.target;
+        const im = PROPS.truckRam[Math.min(PROPS.truckRam.length - 1, Math.floor(k * PROPS.truckRam.length))];
+        if (!im) continue;
+        const h = 440, w = h * im.width / im.height;
+        // العربية بتيجي من ورا الخصم (بره الشاشة) و وشها في اتجاه الضربة
+        const x0 = f.x + f.facing * 950, x1 = (o ? o.x : f.x + f.facing * 300) + f.facing * (w / 2 - 100);
+        const x = lerp(x0, x1, clamp(k / 0.6, 0, 1));
+        ctx.save();
+        ctx.translate(x, GROUND + 6);
+        ctx.scale(f.facing > 0 ? 1 : -1, 1);   // وش العربية شمال في الأصل
+        ctx.globalAlpha = k > 0.86 ? clamp((1 - k) / 0.14, 0, 1) : 1;
+        ctx.drawImage(im, -w / 2, -h, w, h);
+        ctx.restore();
+      } else if (sc.kind === 'mirror') {
+        const o = sc.target, f = sc.owner;
+        const im = k < 0.55 ? PROPS.mirror[0] : (PROPS.mirror[1] || PROPS.mirror[0]);
+        if (!im) continue;
+        const h = 300, w = h * im.width / im.height;
+        const bx = (o ? o.x : f.x) + (f.facing > 0 ? 150 : -150);
+        if (!front) {
+          ctx.save();
+          ctx.globalAlpha = k > 0.94 ? clamp((1 - k) / 0.06, 0, 1) : 1;
+          ctx.drawImage(im, bx - w / 2, GROUND - h, w, h);
+          ctx.restore();
+        } else if (k > 0.6 && PROPS.mirror[1]) {
+          ctx.save();
+          ctx.globalAlpha = 0.35 * clamp(1 - (k - 0.6) / 0.4, 0, 1);
+          ctx.globalCompositeOperation = 'lighter';
+          const g = ctx.createRadialGradient(bx, GROUND - h * 0.55, 10, bx, GROUND - h * 0.55, w);
+          g.addColorStop(0, 'rgba(190,120,255,.9)');
+          g.addColorStop(1, 'rgba(120,40,200,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.ellipse(bx, GROUND - h * 0.55, w * 0.7, h * 0.6, 0, 0, 7); ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+  }
   /* غرق الكود (التميت ليفو): شعاع من إيده → الأكواد بتطلع من تحت لفوق و تغرقه → مطر كود لوب
      كلها أصول مرسومة (code-stream / code-drown / code-rain) على كانفس موحّد،
      و الضرر بيحصّل على مدار الغرق (damage over time) */
@@ -1306,6 +1450,7 @@ class Match {
         this.p2.update(dt, opp2, this);
         this.cats.forEach(c => c.update(dt, c.owner === this.p1 ? this.p2 : this.p1, this));
         this.updateDrowns(dt);
+        this.updateScenes(dt);
         this.cats = this.cats.filter(c => !c.dead);
 
         this.timer -= dt;
@@ -1336,6 +1481,7 @@ class Match {
         this.p2.update(dt, opp2, this);
         this.cats.forEach(c => c.update(dt, null, this));
         this.updateDrowns(dt);
+        this.updateScenes(dt);
         if (this.phaseT > 2.4) {
           if (this.wins[0] >= this.needWins || this.wins[1] >= this.needWins) {
             this.phase = 'over';
@@ -1400,12 +1546,32 @@ class Match {
       }
     }
 
+    // فوز فوكس: عربية الفوز (أصل منفصل truck-win)
+    if (PROPS.truckWin.length) {
+      for (const f of [this.p1, this.p2]) {
+        if (f.id !== 'fox' || f.state !== 'win') continue;
+        const im = PROPS.truckWin[Math.min(PROPS.truckWin.length - 1, Math.floor(f.mt * 7) % PROPS.truckWin.length)];
+        if (!im) continue;
+        const set = f.frames && f.frames.ultimate;
+        const sc = S * ((set && set.scale) || 1);
+        ctx.save();
+        const tsc = sc * 2.4;                 // العربية أكبر من الشخصية زي الواقع
+        ctx.translate(f.x - f.facing * 210, GROUND);
+        ctx.scale(f.facing > 0 ? -1 : 1, 1);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(im, -327 * tsc, -458 * tsc, 654 * tsc, 468 * tsc);
+        ctx.restore();
+      }
+    }
+
     // ترتيب الرسم: اللي ورا الأول
     const order = this.p1.y <= this.p2.y ? [this.p1, this.p2] : [this.p2, this.p1];
     for (const f of order) f.draw(ctx);
 
+    this.drawScenes(ctx, false);
     for (const c of this.cats) c.draw(ctx);
     this.drawDrowns(ctx);
+    this.drawScenes(ctx, true);
     drawFX(ctx);
 
     if (this.koFlash > 0) {
@@ -1920,5 +2086,5 @@ async function boot() {
   document.addEventListener('pointerdown', () => { if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume(); }, { passive: true });
 }
 
-window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX };
+window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX, PROPS };
 boot();
