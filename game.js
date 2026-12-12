@@ -197,6 +197,21 @@ function fade(audio, to, sec) {
 
 const ASSETS = { roster: null, reg: null, cats: null, chars: {}, stages: [], stageImgs: {}, frames: {}, framesAnchor: [128, 252] };
 
+// أصول أكواد التميت ليفو (مطر/غرق/شعاع) — كانت من الفنان، كانفس موحّد لكل أصل
+const CODE_ART = { stream: [], drown: [], rain: [], ready: false };
+async function loadCodeArt() {
+  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  const pack = async (name, count) => {
+    const out = [];
+    for (let i = 0; i < count; i++) out.push(await load(`assets/fx/${name}-${i}.webp`));
+    return out.filter(Boolean);
+  };
+  CODE_ART.stream = await pack('code-stream', 4);
+  CODE_ART.drown  = await pack('code-drown', 6);
+  CODE_ART.rain   = await pack('code-rain', 8);
+  CODE_ART.ready  = CODE_ART.drown.length > 0 && CODE_ART.rain.length > 0;
+}
+
 async function loadAssets(onProgress) {
   const IN = window.__INLINE;
   const j = (u, key) => IN && IN[key] ? Promise.resolve(IN[key]) : fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
@@ -228,6 +243,7 @@ async function loadAssets(onProgress) {
   // فريمات مستقلة (اختياري): assets/frames/index.json + صور لكل فريم.
   // لو المجلد لسه مش موجود أو أي صورة فشلت، اللعبة تفضل شغالة على الأطلس عادي.
   await loadFrameSets();
+  await loadCodeArt();
   onProgress(1);
 }
 
@@ -236,13 +252,14 @@ async function loadAssets(onProgress) {
    ========================================================================== */
 
 const ATK = {
-  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'] },
-  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'] },
-  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520 },
-  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1' },
-  special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true },   // نعنع بس (catthrow)
-  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2' },                      // مهارة ٢ لأي شخصية تانية
-  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.34, 0.72], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true }
+  // cd = وقفة إجبارية بعد الحركة (وزن الضرب). heavy = ليها أولوية على الضربات العادية
+  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'], cd: 0.20 },
+  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'], cd: 0.24 },
+  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.50 },
+  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.46 },
+  special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true, heavy: true, cd: 0.46 },   // نعنع بس (catthrow)
+  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.46 },                      // مهارة ٢ لأي شخصية تانية
+  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.34, 0.72], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.75 }
 };
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
@@ -295,6 +312,7 @@ class Fighter {
     this.blockHold = 0;
     this.invuln = 0;
     this.dashCD = 0;
+    this.atkCD = 0;        // كولداون الضرب: مفيش سبام
     this.flash = 0;
     this.combo = 0;
     this.comboTimer = 0;
@@ -384,10 +402,11 @@ class Fighter {
     if (this.queued.length < 4) this.queued.push(action);
   }
 
-  startAttack(name) {
+  startAttack(name, opts = {}) {
     // مهارة ٢: القطة لنعنع بس، والباقي ضربة من أنيميشن الشخصية نفسها
     const a = (name === 'special2' && !this.projType) ? ATK.special2m : ATK[name];
     if (!a) return false;
+    if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
     if (a.ult) this.meter = 0;
     this.state = 'attack';
@@ -423,7 +442,19 @@ class Fighter {
       SFX.play('block');
       return dmg;
     }
+    // أولوية الحركات: startup + active لمهارة/التميت ميتقطعوش بضربة عادية
+    const mine = this.state === 'attack' && this.act && this.act.data;
+    if (mine && (mine.heavy || mine.ult) && !(a.heavy || a.ult)) {
+      const p = this.mt / Math.max(this.moveLen, 0.001);
+      if (p <= Math.max((mine.win && mine.win[1]) || 0.7, 0.78)) {
+        this.vx += attacker.facing * (a.knock || 0) * 0.2;
+        spawnSparks(this.x, this.y - this.bodyH * 0.55, -attacker.facing, 8, '120,255,180');
+        spawnFloat(this.x, this.y - this.bodyH * 1.02, 'ما بينكسرش', '#8effc0');
+        return dmg;                                        // الضرر بيمشي، لكن الحركة بتكمل
+      }
+    }
     this.hitstun = a.hitstun;
+    this.queued.length = 0;                                // مفيش بافر بيطلع بعد الضربة
     this.state = 'hit';
     this.setMove(this.moves.hurt ? 'hurt' : 'idle');   // صف استقبال الضربة (صف ١٣ في أطلس v2)
     this.combo = 0;
@@ -453,6 +484,7 @@ class Fighter {
     this.mt += dt;
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 5);
     if (this.dashCD > 0) this.dashCD -= dt;
+    if (this.atkCD > 0) this.atkCD = Math.max(0, this.atkCD - dt);
     if (this.invuln > 0) this.invuln -= dt;
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
 
@@ -498,6 +530,7 @@ class Fighter {
           const hu = opp.hurtbox();
           if (rectHit(hb, hu)) {
             a.hit = true;
+            if (a.data.ult && this.projType === 'code') match.codeDrown(opp, this);   // التميت ليفو: يغرق الخصم في كود
             const blocked = opp.blocking && opp.onGround && Math.sign(opp.x - this.x) !== opp.facing * -1 ? false : (opp.blocking && opp.onGround);
             const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
             const didBlock = opp.blocking && opp.onGround && facingThem;
@@ -511,16 +544,21 @@ class Fighter {
             }
           }
         }
-        // إلغاء لكمات في بعض
-        if (this.mt > len * 0.55 && this.queued.length) {
-          const q = this.queued[0];
+        // سلسلة الكومبو: كانسل مسموح بس لو الضربة وصلت و إحنا جوه نافذة الريكفري المسموحة
+        if (a.hit && this.mt > len * 0.45 && this.mt < len * 0.88 && this.queued.length) {
+          let q = this.queued[0];
+          if (q === 'ult') q = 'ultimate';
           if (a.data.cancel && a.data.cancel.includes(q)) {
             this.queued.shift();
-            this.startAttack(q);
+            this.startAttack(q, { chain: true });
             break;
           }
         }
-        if (this.mt >= len) { this.state = this.onGround ? 'idle' : 'jump'; this.setMove(this.onGround ? 'idle' : 'jump'); this.act = null; }
+        if (this.mt >= len) {
+          // وزن الضربة: وقفة بعد الحركة، و أطول لو ضاعت في الهوا (whiff)
+          this.atkCD = (a.data.cd || 0.16) * ((a.hit || a.fired) ? 1 : 1.55);
+          this.state = this.onGround ? 'idle' : 'jump'; this.setMove(this.onGround ? 'idle' : 'jump'); this.act = null;
+        }
         break;
       }
 
@@ -549,6 +587,8 @@ class Fighter {
     const inp = this.input;
     // حركة
     if (this.state === 'attack' || this.state === 'hit') return;
+    // أولوية الحركة السريعة: startup/active بتاعها ميتقطعوش بأي إدخال
+    if (this.state === 'dash' && this.mt < this.moveLen * 0.75) return;
     if (inp.down && this.onGround) {
       this.blocking = true;
       this.state = 'block';
@@ -574,10 +614,15 @@ class Fighter {
     }
 
     while (this.queued.length) {
-      let q = this.queued.shift();
+      let q = this.queued[0];
       if (q === 'ult') q = 'ultimate';        // اسم الحركة في ATK هو ultimate
-      if (q === 'dash') { if (this.startDash(this.facing)) return; }
-      else if (ATK[q]) { if (this.startAttack(q)) return; }
+      if (q === 'ultimate' && this.meter < 100) { this.queued.shift(); continue; }   // الميتر مش كامل: الطلب يتلغي
+      if (this.atkCD > 0) return;             // لسه في وقفة الضربة: الطلب يفضل مستني
+      let ok = false;
+      if (q === 'dash') ok = this.startDash(this.facing);
+      else if (ATK[q]) ok = this.startAttack(q);
+      if (ok) { this.queued.shift(); return; }
+      this.queued.shift();
     }
   }
 }
@@ -1065,6 +1110,7 @@ class Match {
     this.p1 = new Fighter(cfg.p1, 400, 1, {});
     this.p2 = new Fighter(cfg.p2, 880, -1, { isCPU: cfg.mode === 'cpu', ai: cfg.mode === 'cpu' ? new AI(cfg.difficulty) : null });
     this.cats = [];
+    this.drowns = [];   // غرق الكود (التميت ليفو)
     this.shake = 0; this.shakeT = 0;
     this.freeze = 0;
     this.round = 1;
@@ -1109,6 +1155,79 @@ class Match {
 
   spawnCat(f) { this.cats.push(new Cat(f)); }
   spawnCode(f) { this.cats.push(new CodeShot(f)); }
+  /* غرق الكود (التميت ليفو): شعاع من إيده → الأكواد بتطلع من تحت لفوق و تغرقه → مطر كود لوب
+     كلها أصول مرسومة (code-stream / code-drown / code-rain) على كانفس موحّد،
+     و الضرر بيحصّل على مدار الغرق (damage over time) */
+  codeDrown(target, owner) {
+    this.drowns = this.drowns.filter(d => d.target !== target);
+    this.drowns.push({ target, owner, t: 0, dur: 2.4, tick: 0.18 });
+    spawnRing(target.x, target.y - target.bodyH * 0.5, '120,255,180', 24, 190, 0.45);
+    SFX.play('special2');
+  }
+  updateDrowns(dt) {
+    for (const d of this.drowns) {
+      d.t += dt;
+      d.tick += dt;
+      if (d.tick >= 0.32 && d.t < d.dur - 0.4 && d.target && d.target.state !== 'ko') {
+        d.tick = 0;
+        const dmg = d.target.takeHit({ dmg: 2, hitstun: 0.08, knock: 0, launch: 0, meter: 0 }, d.owner, false);
+        d.owner.meter = clamp(d.owner.meter + 1, 0, 100);
+        spawnFloat(d.target.x + rnd(-34, 34), d.target.y - d.target.bodyH * 0.75, String(dmg), '#7dffb8');
+        spawnSparks(d.target.x, d.target.y - d.target.bodyH * 0.5, 0, 3, '90,255,160');
+      }
+    }
+    this.drowns = this.drowns.filter(d => d.t < d.dur);
+  }
+  drawDrowns(ctx) {
+    for (const d of this.drowns) {
+      const f = d.target, o = d.owner;
+      if (!f) continue;
+      const fade = clamp((d.dur - d.t) / 0.35, 0, 1);
+      const h = f.bodyH * 1.34, w = h * 635 / 813;
+      const cx = f.x, cy = f.y - f.bodyH * 0.52;
+
+      // ١) شعاع الأكواد من إيد ليفو ناحية الخصم
+      if (o && d.t < 0.42 && CODE_ART.stream.length) {
+        const im = CODE_ART.stream[Math.min(CODE_ART.stream.length - 1, Math.floor(d.t / 0.1))];
+        const ox = o.x + o.facing * 26, oy = o.y - o.bodyH * 0.62;
+        const dist = Math.max(170, Math.abs(cx - ox) + w * 0.4);
+        const sh = dist * 180 / 420 * 1.25;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.scale(o.facing > 0 ? 1 : -1, 1);
+        ctx.globalAlpha = (d.t < 0.34 ? 1 : Math.max(0, (0.42 - d.t) / 0.08)) * 0.95;
+        ctx.drawImage(im, 0, -sh * 0.62, dist, sh);
+        ctx.restore();
+      }
+
+      // ٢) غرق من تحت لفوق مرة واحدة، بعدها مطر كود لوب
+      let im = null;
+      if (CODE_ART.ready && d.t >= 0.22) {
+        if (d.t < 0.94) {
+          const k = (d.t - 0.22) / 0.72;
+          im = CODE_ART.drown[Math.min(CODE_ART.drown.length - 1, Math.floor(k * CODE_ART.drown.length))];
+        } else {
+          im = CODE_ART.rain[Math.floor((d.t - 0.94) * 13) % CODE_ART.rain.length];
+        }
+      }
+      if (im) {
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.drawImage(im, cx - w / 2, cy - h / 2, w, h);
+        ctx.restore();
+      }
+
+      // ٣) لمسة خضرا على الجسم نفسه عشان يبان مغرق
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.06 * fade;
+      ctx.fillStyle = '#39ff9c';
+      ctx.beginPath();
+      ctx.ellipse(cx, f.y - f.bodyH * 0.45, w * 0.4, f.bodyH * 0.48, 0, 0, 7);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 
   onHit(attacker, target, data, dmg, box, silentDmg) {
     this.freeze = data.ult ? 0.16 : 0.075;
@@ -1166,6 +1285,7 @@ class Match {
         this.p1.update(dt, opp1, this);
         this.p2.update(dt, opp2, this);
         this.cats.forEach(c => c.update(dt, c.owner === this.p1 ? this.p2 : this.p1, this));
+        this.updateDrowns(dt);
         this.cats = this.cats.filter(c => !c.dead);
 
         this.timer -= dt;
@@ -1195,6 +1315,7 @@ class Match {
         this.p1.update(dt, opp1, this);
         this.p2.update(dt, opp2, this);
         this.cats.forEach(c => c.update(dt, null, this));
+        this.updateDrowns(dt);
         if (this.phaseT > 2.4) {
           if (this.wins[0] >= this.needWins || this.wins[1] >= this.needWins) {
             this.phase = 'over';
@@ -1264,6 +1385,7 @@ class Match {
     for (const f of order) f.draw(ctx);
 
     for (const c of this.cats) c.draw(ctx);
+    this.drawDrowns(ctx);
     drawFX(ctx);
 
     if (this.koFlash > 0) {
