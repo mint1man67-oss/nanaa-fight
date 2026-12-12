@@ -531,7 +531,7 @@ class Fighter {
     this.dashDir = dir;
     this.dashCD = 1.9;
     this.invuln = 0.26;
-    this.vx = dir * 900;
+    this.vx = dir * 1600;   // الداش بيعدّي مسافة معقولة (كان قصير أوي)
     SFX.play('dash');
     return true;
   }
@@ -644,7 +644,7 @@ class Fighter {
             a.hit = true;
             if (a.data.ult && this.projType === 'code') match.codeDrown(opp, this);   // التميت ليفو: يغرق الخصم في كود
             const blocked = opp.blocking && opp.onGround && Math.sign(opp.x - this.x) !== opp.facing * -1 ? false : (opp.blocking && opp.onGround);
-            const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
+            const facingThem = (opp.facing > 0 && this.x > opp.x) || (opp.facing < 0 && this.x < opp.x);   // اللي بيتصد لازم يكون قدام وش الخصم
             const didBlock = opp.blocking && opp.onGround && facingThem;
             const dmg = opp.takeHit(a.data, this, didBlock);
             this.meter = clamp(this.meter + a.data.meter, 0, 100);
@@ -1077,7 +1077,7 @@ class CodeShot {
       const box = { x: this.x - 42, y: this.y - 42, w: 84, h: 84 };
       if (opp && rectHit(box, opp.hurtbox())) {
         this.hit = true;
-        const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
+        const facingThem = (opp.facing > 0 && this.x > opp.x) || (opp.facing < 0 && this.x < opp.x);   // اللي بيتصد لازم يكون قدام وش الخصم
         const didBlock = opp.blocking && opp.onGround && facingThem;
         this.explode(match, opp, didBlock);
         this.dead = true;
@@ -1133,7 +1133,7 @@ class Cat {
       const box = { x: this.x - 40, y: this.y - 55, w: 80, h: 70 };
       if (opp && rectHit(box, opp.hurtbox())) {
         this.hit = true;
-        const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
+        const facingThem = (opp.facing > 0 && this.x > opp.x) || (opp.facing < 0 && this.x < opp.x);   // اللي بيتصد لازم يكون قدام وش الخصم
         const didBlock = opp.blocking && opp.onGround && facingThem;
         const dmg = opp.takeHit({ dmg: 10, hitstun: 0.3, knock: 210, launch: 0, meter: 0 }, this.owner, didBlock);
         this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
