@@ -346,7 +346,7 @@ class Fighter {
     if (fm && fm.frames[idx]) {
       // فريم مستقل: كل فريم بيرسم بارتكازه الخاص (خط القدمين) وبمقاس محسوب من الطول الأصلي
       const fr = fm.frames[idx];
-      const sc = S * (fm.scale || 1);
+      const sc = S * (fm.scale || 1) * (fm.fs || 1);
       ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
     } else {
       ctx.drawImage(this.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
@@ -939,6 +939,21 @@ class Cat {
     if (this.x < -80 || this.x > VW + 80 || this.t > 2.4) this.dead = true;
   }
   draw(ctx) {
+    // فريمات قطط مستقلة لو موجودة، وإلا الأطلس القديم
+    const cf = ASSETS.frames && ASSETS.frames.cats && ASSETS.frames.cats.thrown;
+    if (cf) {
+      const n = cf.frames.length;
+      const i = Math.min(n - 1, Math.floor(this.t * (cf.fps || 10)) % n);
+      const fr = cf.frames[i];
+      const sc = (S / 256) * 220 * (cf.scale || 1) * (cf.fs || 1);
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      if (this.facing < 0) ctx.scale(-1, 1);
+      ctx.rotate(Math.sin(this.t * 14) * 0.12);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
+      ctx.restore();
+    } else {
     const cm = ASSETS.cats.thrown || ASSETS.cats[Object.keys(ASSETS.cats)[3]];
     if (!cm) return;
     const idx = Math.min(cm.frame_ms.length - 1, Math.floor((this.t * 1000) / cm.frame_ms[0]) % cm.frame_ms.length);
@@ -949,6 +964,7 @@ class Cat {
     const sc = 1.15;
     ctx.drawImage(ASSETS.cats.img, idx * 256, cm.row * 256, 256, 256, -128 * sc, -230 * sc, 256 * sc, 256 * sc);
     ctx.restore();
+    }
     // خط سرعة
     ctx.strokeStyle = 'rgba(255,190,120,.35)'; ctx.lineWidth = 3;
     for (let i = 1; i <= 3; i++) {
