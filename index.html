@@ -652,12 +652,12 @@ async function loadAssets(onProgress) {
    ========================================================================== */
 
 const ATK = {
-  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 6,  sfx: 'punch1',  cancel: ['punch2'] },
-  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 6,  sfx: 'punch2',  cancel: ['punch3'] },
-  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 8,  sfx: 'punch3',  launch: 520 },
-  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 9,  sfx: 'special1' },
-  special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 8,  sfx: 'special2', projectile: true },   // نعنع بس (catthrow)
-  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 8,  sfx: 'special2' },                      // مهارة ٢ لأي شخصية تانية
+  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'] },
+  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'] },
+  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520 },
+  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1' },
+  special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true },   // نعنع بس (catthrow)
+  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2' },                      // مهارة ٢ لأي شخصية تانية
   ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.34, 0.72], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true }
 };
 
@@ -822,7 +822,7 @@ class Fighter {
     const dmg = blocked ? Math.max(1, a.dmg * 0.15) : a.dmg;
     this.hp = clamp(this.hp - dmg, 0, this.maxhp);
     this.flash = 1;
-    this.meter = clamp(this.meter + (blocked ? 2 : 4), 0, 100);
+    this.meter = clamp(this.meter + (blocked ? 3 : 6), 0, 100);
     attacker.meter = clamp(attacker.meter + a.meter, 0, 100);
     if (blocked) {
       this.blockHold = 0.2;
@@ -981,7 +981,8 @@ class Fighter {
     }
 
     while (this.queued.length) {
-      const q = this.queued.shift();
+      let q = this.queued.shift();
+      if (q === 'ult') q = 'ultimate';        // اسم الحركة في ATK هو ultimate
       if (q === 'dash') { if (this.startDash(this.facing)) return; }
       else if (ATK[q]) { if (this.startAttack(q)) return; }
     }
@@ -1217,7 +1218,7 @@ class CodeShot {
     spawnSparks(this.x, this.y, -this.facing, 10, '255,255,255');
     if (opp) {
       const dmg = opp.takeHit({ dmg: 12, hitstun: 0.34, knock: 230, launch: 0, meter: 0 }, this.owner, didBlock);
-      this.owner.meter = clamp(this.owner.meter + 8, 0, 100);
+      this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
       const box = { x: this.x - 50, y: this.y - 50, w: 100, h: 100 };
       if (!didBlock) { this.owner.combo++; this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 12 }, dmg, box, true); }
       else match.onBlock(this.owner, opp, box);
@@ -1293,7 +1294,7 @@ class Cat {
         const facingThem = (opp.facing > 0 && this.x < opp.x) || (opp.facing < 0 && this.x > opp.x);
         const didBlock = opp.blocking && opp.onGround && facingThem;
         const dmg = opp.takeHit({ dmg: 10, hitstun: 0.3, knock: 210, launch: 0, meter: 0 }, this.owner, didBlock);
-        this.owner.meter = clamp(this.owner.meter + 8, 0, 100);
+        this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
         if (!didBlock) { this.owner.combo++; this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 10 }, dmg, box, true); }
         else match.onBlock(this.owner, opp, box);
         spawnRing(this.x, this.y, '255,160,60', 8, 60, 0.25);
@@ -1973,8 +1974,8 @@ function updateHUD() {
   $('#hp2').parentElement.classList.toggle('low', p2.hp < 30);
   for (const [id, f] of [['#meter1', p1], ['#meter2', p2]]) {
     const segs = $$('i', $(id));
-    segs.forEach((s, i) => s.classList.toggle('on', f.meter >= (i + 1) * 33.4));
-    $(id).classList.toggle('full', f.meter >= 100);
+    segs.forEach((s, i) => s.classList.toggle('on', i === 2 ? f.meter >= 99.9 : f.meter >= (i + 1) * 33.4));
+    $(id).classList.toggle('full', f.meter >= 99.9);
   }
   $('#timer').textContent = Math.ceil(match.timer);
   const pips = (n, el) => {
