@@ -253,13 +253,13 @@ async function loadAssets(onProgress) {
 
 const ATK = {
   // cd = وقفة إجبارية بعد الحركة (وزن الضرب). heavy = ليها أولوية على الضربات العادية
-  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'], cd: 0.20 },
-  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'], cd: 0.24 },
-  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.50 },
-  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.46 },
-  special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true, heavy: true, cd: 0.46 },   // نعنع بس (catthrow)
-  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.46 },                      // مهارة ٢ لأي شخصية تانية
-  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.34, 0.72], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.75 }
+  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'], cd: 0.26 },
+  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'], cd: 0.30 },
+  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.52 },
+  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.50 },
+  special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true, heavy: true, cd: 0.50 },   // نعنع بس (catthrow)
+  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },                      // مهارة ٢ لأي شخصية تانية
+  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.34, 0.72], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 }
 };
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
@@ -399,7 +399,8 @@ class Fighter {
 
   /* ---------- الطلبات ---------- */
   request(action) {
-    if (this.queued.length < 4) this.queued.push(action);
+    if (this.queued.length >= 1) return;    // ضغطة واحدة بس في المرة — الزيادة بتتشال مش بتتنفذ
+    this.queued.push(action);
   }
 
   startAttack(name, opts = {}) {
@@ -409,6 +410,7 @@ class Fighter {
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
     if (a.ult) this.meter = 0;
+    this.queued.length = 0;                // مفيش ضغطة قديمة بتتنفذ بعد ما الحركة بدأت
     this.state = 'attack';
     this.setMove(name);
     this.act = { name, data: a, hit: false, fired: false };
@@ -556,7 +558,7 @@ class Fighter {
         }
         if (this.mt >= len) {
           // وزن الضربة: وقفة بعد الحركة، و أطول لو ضاعت في الهوا (whiff)
-          this.atkCD = (a.data.cd || 0.16) * ((a.hit || a.fired) ? 1 : 1.55);
+          this.atkCD = (a.data.cd || 0.16) * ((a.hit || a.fired) ? 1 : 1.5);
           this.state = this.onGround ? 'idle' : 'jump'; this.setMove(this.onGround ? 'idle' : 'jump'); this.act = null;
         }
         break;
