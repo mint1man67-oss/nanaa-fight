@@ -292,6 +292,22 @@ const ATK = {
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
 // أو حقل "proj" في assets/reg.json للحركة special2.
+
+/* مدى الضربات حسب طبيعة الشخصية (قريب/متوسط/بعيد) — البعيد بيوصل، القريب لازم يبقى لاصق */
+const REACH = {
+  'nanaa-small':  { ultimate: 150, special1: 160, special2: 160 },
+  'ziad-mohamed': { ultimate: 200, special1: 190, special2: 180 },
+  'seif':         { ultimate: 225, special1: 200, special2: 185 },
+  'roma':         { ultimate: 230, special1: 205, special2: 190 },
+  'mr-ali':       { ultimate: 235, special1: 210, special2: 195 },
+  'saiko':        { ultimate: 240, special1: 210, special2: 195 },
+  'ziad':         { ultimate: 250, special1: 230, special2: 210 },
+  'nanaa':        { ultimate: 255, special1: 220, special2: 200 },
+  'ahmed':        { ultimate: 265, special1: 225, special2: 205 },
+  'fox':          { ultimate: 280, special1: 220, special2: 200 },
+  'livo':         { ultimate: 275, special1: 225, special2: 200 }
+};
+
 const PROJ_TYPE = { nanaa: 'cat', livo: 'code' };
 const PROJ_LABEL = { cat: 'قطة', code: 'كود' };
 
@@ -469,7 +485,9 @@ class Fighter {
   }
 
   attackBox(a) {
-    const reach = a.reach, top = a.top, bot = a.bot;
+    const mv = this.move === 'special2m' ? 'special2' : this.move;
+    const ov = REACH[this.id] && REACH[this.id][mv];
+    const reach = (ov && ov > 0) ? ov : a.reach, top = a.top, bot = a.bot;
     const x = this.facing > 0 ? this.x + 18 : this.x - 18 - reach;
     return { x, y: this.y - top, w: reach, h: top - bot };
   }
@@ -2040,7 +2058,7 @@ let acc = 0, lastT = performance.now();
 function loop(now) {
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
-  if (match && UI.screen === 'fight') {
+  if (match && UI.screen === 'fight' && !document.body.classList.contains('portrait')) {
     acc += dt;
     let guard = 0;
     while (acc >= STEP && guard++ < 5) {
@@ -2065,6 +2083,8 @@ function pickStage(pref) {
 
 /* ---------- مقاس الشاشة ---------- */
 function layout() {
+  const portrait = window.innerHeight > window.innerWidth * 1.06;
+  document.body.classList.toggle('portrait', portrait);
   const stage = $('#stage');
   const w = window.innerWidth, h = window.innerHeight;
   const sCover = Math.max(w / VW, h / VH), sContain = Math.min(w / VW, h / VH);
