@@ -46,5 +46,14 @@
  "voice-seif-win": "assets/audio/voices/seif-win.mp3",
  "voice-ziad-select": "assets/audio/voices/ziad-select.mp3",
  "voice-ziad-hit": "assets/audio/voices/ziad-hit.mp3",
- "voice-ziad-win": "assets/audio/voices/ziad-win.mp3"
+ "voice-ziad-win": "assets/audio/voices/ziad-win.mp3",
+ "voice-nanaa-ult": "assets/audio/voices/nanaa-ult.mp3",
+ "voice-ahmed-ult": "assets/audio/voices/ahmed-ult.mp3",
+ "voice-fox-ult": "assets/audio/voices/fox-ult.mp3",
+ "voice-livo-ult": "assets/audio/voices/livo-ult.mp3",
+ "voice-mr-ali-ult": "assets/audio/voices/mr-ali-ult.mp3",
+ "voice-roma-ult": "assets/audio/voices/roma-ult.mp3",
+ "voice-saiko-ult": "assets/audio/voices/saiko-ult.mp3",
+ "voice-seif-ult": "assets/audio/voices/seif-ult.mp3",
+ "voice-ziad-ult": "assets/audio/voices/ziad-ult.mp3"
 }

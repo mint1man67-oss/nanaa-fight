@@ -21,7 +21,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
    ========================================================================== */
 
 const SFX = {
-  ctx: null, master: null, buffers: {}, manifest: {}, ready: false,
+  ctx: null, master: null, buffers: {}, manifest: {}, sets: {}, ready: false,
   enabled: true, volume: 0.8,
 
   boot() {
@@ -44,8 +44,17 @@ const SFX = {
       if (r.ok) this.manifest = await r.json();
     } catch (e) { this.manifest = {}; }
     this.ready = true;
-    // حمّل اللي موجود في الخلفية
-    for (const [name, url] of Object.entries(this.manifest)) this.preload(name, url);
+    // حمّل اللي موجود في الخلفية. القيمة ممكن تكون ملف واحد أو مصفوفة ملفات
+    // (أكتر من جملة لنفس الحدث) و ساعتها اللعبة بتختار واحدة عشوائي كل مرة.
+    for (const [name, val] of Object.entries(this.manifest)) {
+      if (Array.isArray(val)) {
+        const keys = val.map((u, i) => name + '#' + i);
+        this.sets[name] = keys;
+        val.forEach((u, i) => this.preload(keys[i], u));
+      } else if (typeof val === 'string') {
+        this.preload(name, val);
+      }
+    }
   },
 
   async preload(name, url) {
@@ -71,7 +80,9 @@ const SFX = {
     const ctx = this.boot();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
-    const buf = this.buffers[name];
+    const set = this.sets[name];
+    const key = (set && set.length) ? set[Math.floor(Math.random() * set.length)] : name;
+    const buf = this.buffers[key] || this.buffers[name];
     if (buf) {
       const src = ctx.createBufferSource();
       src.buffer = buf;
@@ -417,6 +428,7 @@ class Fighter {
     this.hitDone = false;
     this.vx = 0;
     SFX.play(a.sfx);
+    if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.85 });   // صرخة الالتميت
     return true;
   }
 
