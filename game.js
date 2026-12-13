@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v35';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v37';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -503,7 +503,9 @@ const ATK = {
   special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.298, 0.447], hitstun: 0.42, blockstun: 0.20, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },
   // فوكس: مهارة ٢ = تحول لثعلب و عضة (أنيميشن أطول: ٨ فريمات) فالفريم الضارب متأخر
   special2fox:{ dmg: 12, reach: 215, top: 240, bot: 30, win: [0.43, 0.57], hitstun: 0.45, blockstun: 0.20, knock: 280, meter: 12, sfx: 'special2', heavy: true, cd: 0.60 },                      // مهارة ٢ لأي شخصية تانية
-  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.364, 0.545], hitstun: 0.75, blockstun: 0.30, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 }
+  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.364, 0.545], hitstun: 0.75, blockstun: 0.30, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 },
+  // داكي: الالتميت نيزك بينزل من السما على مكان الخصم (مش ضربة يد)
+  ultimateMeteor: { dmg: 30, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.85, blockstun: 0.32, knock: 520, meter: 0, sfx: 'ultimate', launch: 420, ult: true, heavy: true, meteor: true, projectile: true, cd: 0.90 }
 };
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
@@ -521,7 +523,8 @@ const REACH = {
   'nanaa':        { ultimate: 255, special1: 220, special2: 200 },
   'ahmed':        { ultimate: 265, special1: 225, special2: 205 },
   'fox':          { ultimate: 280, special1: 220, special2: 200 },
-  'livo':         { ultimate: 275, special1: 225, special2: 200 }
+  'livo':         { ultimate: 275, special1: 225, special2: 200 },
+  'daki':         { ultimate: 270, special1: 215, special2: 195 }
 };
 
 
@@ -539,7 +542,8 @@ const CH_STATS = {
   'ziad':         { dmg: 1.06, spd: 1.06, hp: 96,  tag: 'هجومي' },
   'nanaa-small':  { dmg: 0.86, spd: 1.26, hp: 84,  tag: 'صغير و سريع' },
   'ziad-mohamed': { dmg: 1.20, spd: 0.94, hp: 102, tag: 'أعلى ضرر' },
-  'faris':        { dmg: 1.02, spd: 1.08, hp: 98,  tag: 'مدى بعيد' }
+  'faris':        { dmg: 1.02, spd: 1.08, hp: 98,  tag: 'مدى بعيد' },
+  'daki':         { dmg: 1.12, spd: 1.15, hp: 92,  tag: 'قوي و سريع' }
 };
 function chStats(id) { return CH_STATS[id] || { dmg: 1, spd: 1, hp: 100, tag: '' }; }
 
@@ -547,8 +551,8 @@ function chStats(id) { return CH_STATS[id] || { dmg: 1, spd: 1, hp: 100, tag: ''
 function isSheetImg(img) { return !!img && img.width >= 256 && img.height >= 256 && img.width % 256 === 0 && img.height % 256 === 0; }
 
 const MV_LABEL = { punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣', special1: 'مهارة ١', special2: 'مهارة ٢', special2m: 'مهارة ٢', ultimate: 'الالتميت', idle: 'وقوف', walk: 'مشي', jump: 'نطة', mobility: 'داش', hurt: 'استقبال ضربة', down: 'على الأرض', win: 'فوز', death: 'موت' };
-const PROJ_TYPE = { nanaa: 'cat', livo: 'code' };
-const PROJ_LABEL = { cat: 'قطة', code: 'كود' };
+const PROJ_TYPE = { nanaa: 'cat', livo: 'code', daki: 'rock' };
+const PROJ_LABEL = { cat: 'قطة', code: 'كود', rock: 'حجر' };
 
 const MOVE_AR = {
   idle: 'ثبات', walk: 'مشي', jump: 'نطة', punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣',
@@ -786,7 +790,9 @@ class Fighter {
 
   startAttack(name, opts = {}) {
     // مهارة ٢: القطة لنعنع بس، والباقي ضربة من أنيميشن الشخصية نفسها
-    const a = (name === 'special2' && this.id === 'fox') ? ATK.special2fox : ((name === 'special2' && !this.projType) ? ATK.special2m : ATK[name]);
+    const a = (name === 'ultimate' && this.id === 'daki') ? ATK.ultimateMeteor
+      : ((name === 'special2' && this.id === 'fox') ? ATK.special2fox
+        : ((name === 'special2' && !this.projType) ? ATK.special2m : ATK[name]));
     if (!a) return false;
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
@@ -942,7 +948,9 @@ class Fighter {
         // ضربة القطة
         if (a.data.projectile && !a.fired && p > 0.42) {
           a.fired = true;
-          if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
+          if (a.data.meteor) match.spawnMeteor(this);
+          else if (this.projType === 'rock') match.spawnRock(this);
+          else if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
         }
         const truckUlt = a.data.ult && this.id === 'fox';   // التميت بتاع فوكس ضرره من العربية بس
         if (!a.data.projectile && !truckUlt && !a.hit && p >= a.data.win[0] && p <= a.data.win[1]) {
@@ -1090,12 +1098,12 @@ async function apkAvailable() {
 }
 
 /* شيتات إفكت الإصابة المرسومة (spark-light / heavy / ult / block / dust) */
-const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [] };
+const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [], rock: [] };
 async function loadFXSheets() {
   try {
     const res = await fetch('assets/fx/index.json?v=' + BUILD, { cache: 'no-cache' });
     const j = await res.json();
-    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind' };
+    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind', 'rock': 'rock' };
     for (const [slug, def] of Object.entries(j)) {
       const key = map[slug];
       if (!key) continue;
@@ -1526,6 +1534,150 @@ class Cat {
   }
 }
 
+/* ---------- حجر داكي (بروجيكتايل بقوس) ---------- */
+class Rock {
+  constructor(owner) {
+    this.owner = owner;
+    this.facing = owner.facing;
+    this.x = owner.x + owner.facing * 84;
+    this.y = owner.y - owner.bodyH * 0.78;
+    this.vx = owner.facing * 660;
+    this.vy = -170;
+    this.t = 0;
+    this.spin = 0;
+    this.dead = false;
+    this.hit = false;
+    SFX.play('special2');
+  }
+  explode(match, opp, didBlock) {
+    spawnDust(this.x, this.y + 26, 9);
+    spawnSparks(this.x, this.y, this.facing, 12, '208,196,176');
+    spawnRing(this.x, this.y, '214,204,186', 8, 84, 0.26);
+    spawnHitFx('spark-light', this.x, this.y, 130);
+    if (opp) {
+      const dmg = opp.takeHit({ dmg: 14, hitstun: 0.42, knock: 300, launch: 140, meter: 0 }, this.owner, didBlock);
+      this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
+      const box = { x: this.x - 46, y: this.y - 46, w: 92, h: 92 };
+      if (!didBlock) { this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 14 }, dmg, box, true); }
+      else match.onBlock(this.owner, opp, box);
+    }
+  }
+  update(dt, opp, match) {
+    this.t += dt; this.spin += dt * 13;
+    this.vy += 1500 * dt;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    if (Math.random() < 0.4) FX.parts.push({ x: this.x - this.facing * 12, y: this.y + rnd(-8, 8), vx: rnd(-40, 40), vy: rnd(-30, 10), life: rnd(0.15, 0.3), max: 0.3, r: rnd(1, 3), c: 'rgba(210,200,182,' });
+    if (!this.hit) {
+      const box = { x: this.x - 38, y: this.y - 38, w: 76, h: 76 };
+      if (opp && rectHit(box, opp.hurtbox())) {
+        this.hit = true;
+        const facingThem = (opp.facing > 0 && this.x > opp.x) || (opp.facing < 0 && this.x < opp.x);
+        const didBlock = opp.blocking && opp.onGround && facingThem;
+        this.explode(match, opp, didBlock);
+        this.dead = true;
+        return;
+      }
+    }
+    if (this.y >= GROUND - 4) { this.y = GROUND - 4; if (!this.hit) this.explode(match, null, false); this.dead = true; return; }
+    if (this.x < -90 || this.x > VW + 90 || this.t > 3) this.dead = true;
+  }
+  draw(ctx) {
+    const set = FXS.rock;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    if (this.facing < 0) ctx.scale(-1, 1);
+    ctx.imageSmoothingEnabled = false;
+    if (set && set.length) {
+      const im = set[Math.floor(this.t * (set.fps || 14)) % set.length];
+      const size = 92;
+      ctx.rotate(this.spin * 0.5);
+      ctx.drawImage(im, -size / 2, -size / 2, size, size);
+    } else {
+      ctx.fillStyle = '#8f8a83'; ctx.strokeStyle = '#1b1a22'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+/* ---------- نيزك التميت بتاع داكي ---------- */
+class Meteor {
+  constructor(owner, targetX) {
+    this.owner = owner;
+    this.facing = owner.facing;
+    this.x = targetX;
+    this.y = -320;
+    this.vy = 520;
+    this.t = 0;
+    this.impacted = false;
+    this.dead = false;
+    this.flash = 0;
+    SFX.play('ultimate');
+  }
+  impact(match, opp) {
+    this.impacted = true;
+    this.flash = 0.32;
+    match.shake = 34; match.shakeT = 0.42;
+    spawnHitFx('spark-ult', this.x, GROUND - 90, 420);
+    spawnDust(this.x, GROUND, 16);
+    spawnSparks(this.x, GROUND - 60, 1, 26, '255,196,92');
+    spawnSparks(this.x, GROUND - 60, -1, 26, '255,196,92');
+    spawnRing(this.x, GROUND - 40, '255,180,80', 20, 300, 0.4);
+    spawnRing(this.x, GROUND - 40, '255,240,200', 10, 190, 0.28);
+    const opp2 = opp && !opp.dead ? opp : null;
+    if (opp2 && Math.abs(opp2.x - this.x) < 210) {
+      const facingThem = (opp2.facing > 0 && this.x > opp2.x) || (opp2.facing < 0 && this.x < opp2.x);
+      const didBlock = opp2.blocking && opp2.onGround && facingThem;
+      const data = { dmg: 30, hitstun: 0.85, knock: 520, launch: 420, meter: 0, ult: true, heavy: true };
+      const dmg = opp2.takeHit(data, this.owner, didBlock);
+      const box = { x: this.x - 190, y: GROUND - 240, w: 380, h: 240 };
+      if (!didBlock) {
+        this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4;
+        match.onHit(this.owner, opp2, data, dmg, box, true);
+      } else match.onBlock(this.owner, opp2, box);
+    }
+  }
+  update(dt, opp, match) {
+    this.t += dt;
+    if (this.flash > 0) this.flash -= dt;
+    if (!this.impacted) {
+      this.vy += 2600 * dt;
+      this.y += this.vy * dt;
+      for (let i = 0; i < 3; i++) FX.parts.push({ x: this.x + rnd(-26, 26), y: this.y - rnd(0, 40), vx: rnd(-60, 60), vy: rnd(-160, -40), life: rnd(0.2, 0.45), max: 0.45, r: rnd(3, 8), c: 'rgba(255,150,60,' });
+      if (this.y >= GROUND - 46) { this.y = GROUND - 46; this.impact(match, opp); }
+    } else if (this.t > 0.45 + 0.0 && this.flash <= 0) {
+      this.dead = true;
+    }
+  }
+  draw(ctx) {
+    const set = FXS.rock;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.imageSmoothingEnabled = false;
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 130);
+    g.addColorStop(0, 'rgba(255,170,70,.55)');
+    g.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 130, 0, 7); ctx.fill();
+    if (set && set.length) {
+      const im = set[Math.floor(this.t * 18) % set.length];
+      const size = 230;
+      ctx.rotate(Math.sin(this.t * 9) * 0.25);
+      ctx.drawImage(im, -size / 2, -size / 2, size, size);
+    } else {
+      ctx.fillStyle = '#8f8a83'; ctx.beginPath(); ctx.arc(0, 0, 62, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    if (this.flash > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.flash * 2.4);
+      ctx.fillStyle = 'rgba(255,236,190,.9)';
+      ctx.beginPath(); ctx.arc(this.x, GROUND - 60, 150 * (1 - this.flash), 0, 7); ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
 /* ==========================================================================
    6) الكمبيوتر
    ========================================================================== */
@@ -1761,6 +1913,11 @@ class Match {
 
   spawnCat(f) { this.cats.push(new Cat(f)); }
   spawnCode(f) { this.cats.push(new CodeShot(f)); }
+  spawnRock(f) { this.cats.push(new Rock(f)); }
+  spawnMeteor(f) {
+    const opp = f === this.p1 ? this.p2 : this.p1;
+    this.cats.push(new Meteor(f, clamp(opp.x, 90, VW - 90)));
+  }
 
   /* مشاهد التميت: عربية فوكس و مراية أحمد */
   startScene(attacker, kind) {
@@ -2650,10 +2807,12 @@ function showScreen(name) {
 let previewRAF = 0, pvT = 0;
 
 function buildSelectGrid() {
-  // صفّين: ٥ فوق و ٥ تحت، والمسرح في النص للبريفيو
+  // صفّين متساويين، والمسرح في النص للبريفيو
   const top = $('#selGridTop'), bot = $('#selGridBottom');
   top.innerHTML = ''; bot.innerHTML = '';
   const ids = Object.keys(ASSETS.roster);
+  const topCount = Math.ceil(ids.length / 2);        // عدد كروت الصف الأول (بيكبر مع الشخصيات الجديدة)
+  top.style.gridTemplateColumns = `repeat(${topCount},1fr)`;
   ids.forEach((id, i) => {
     const c = ASSETS.roster[id];
     const card = document.createElement('button');
@@ -2665,8 +2824,11 @@ function buildSelectGrid() {
     card.addEventListener('mouseenter', hoverOn);
     card.addEventListener('focus', hoverOn);
     card.addEventListener('click', () => pickChar(id));
-    (i < 6 ? top : bot).appendChild(card);   // ١٢: ٦ فوق و ٦ تحت
+    (i < topCount ? top : bot).appendChild(card);   // نص فوق و نص تحت
   });
+  // كروت الصف التاني بنفس عرض كروت الصف الأول عشان الصفين يتطابقوا
+  const w = `calc((100% - ${topCount - 1} * 1.1%) / ${topCount})`;
+  bot.querySelectorAll('.card').forEach(c => { c.style.flexBasis = w; c.style.maxWidth = w; });
 }
 
 function markHover() {
@@ -2734,6 +2896,13 @@ function updatePreview() {
   startPreviewAnim(id);
 }
 
+const PV_PORTRAITS = {};
+function pvPortrait(src) {
+  if (!src) return null;
+  if (!PV_PORTRAITS[src]) { const im = new Image(); im.decoding = 'async'; im.src = src; PV_PORTRAITS[src] = im; }
+  return PV_PORTRAITS[src];
+}
+
 function startPreviewAnim(id) {
   cancelAnimationFrame(previewRAF);
   const cv = $('#pvcanvas');
@@ -2772,9 +2941,16 @@ function startPreviewAnim(id) {
       const fr = setF.frames[Math.min(i2, setF.frames.length - 1)];
       const s = (H * 0.92) / fr.ay;
       ctx.drawImage(fr.img, -fr.ax * s, -fr.ay * s, fr.w * s, fr.h * s);
-    } else {
+    } else if (img && isSheetImg(img)) {
       const sc = (H * 0.80) / (def.h);
       ctx.drawImage(img, idx * 256, m.row * 256, 256, 256, (-128 + dx) * sc, -252 * sc, 256 * sc, 256 * sc);
+    } else {
+      // شخصية فريماتها لسه بتتحمّل: نعرض بورتريهها بدل ما الكادر يبقى فاضي
+      const pi = pvPortrait(def.selPortrait || def.portrait);
+      if (pi && pi.complete && pi.naturalWidth) {
+        const s2 = Math.min((H * 0.94) / pi.naturalHeight, (W * 0.92) / pi.naturalWidth);
+        ctx.drawImage(pi, -pi.naturalWidth * s2 / 2, -pi.naturalHeight * s2, pi.naturalWidth * s2, pi.naturalHeight * s2);
+      }
     }
     ctx.restore();
     previewRAF = requestAnimationFrame(step);
@@ -3288,6 +3464,10 @@ async function boot() {
     return;
   }
   buildSelectGrid();
+  {
+    const tc = document.getElementById('tagChars');
+    if (tc) tc.textContent = String(Object.keys(ASSETS.roster).length).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  }
   buildStagePicker();   // المراحل بقت محمّلة: ابني القايمة تاني
   buildMoveTable();
   showScreen('menu');
