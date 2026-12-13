@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v44';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v45';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -1671,7 +1671,7 @@ class FoxShot {
 
 /* ---------- حجر داكي (بروجيكتايل بقوس) ---------- */
 const THROW_KINDS = ['rock', 'chair', 'trashcan', 'human'];
-const THROW_SIZE = { rock: 78, chair: 104, trashcan: 96, human: 132 };
+const THROW_SIZE = { rock: 78, chair: 104, trashcan: 96, human: 184 };
 class Rock {
   constructor(owner, kind) {
     this.owner = owner;
@@ -1821,7 +1821,7 @@ class Meteor {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 130, 0, 7); ctx.fill();
     if (set && set.length) {
       const im = set[Math.floor(this.t * 18) % set.length];
-      const size = 230;
+      const size = 300;
       ctx.rotate(Math.sin(this.t * 9) * 0.25);
       ctx.drawImage(im, -size / 2, -size / 2, size, size);
     } else {
