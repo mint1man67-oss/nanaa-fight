@@ -299,5 +299,20 @@
   "assets/audio/voices/voice-daki-ult-v3.mp3"
  ],
  "voice-daki-intro": "assets/audio/voices/daki-intro.mp3",
- "voice-daki-combo": "assets/audio/voices/daki-combo.mp3"
+ "voice-daki-combo": "assets/audio/voices/daki-combo.mp3",
+ "voice-mazen-select": [
+  "assets/audio/voices/mazen-select.mp3",
+  "assets/audio/voices/voice-mazen-select-v2.mp3",
+  "assets/audio/voices/voice-mazen-select-v3.mp3"
+ ],
+ "voice-mazen-win": [
+  "assets/audio/voices/mazen-win.mp3",
+  "assets/audio/voices/voice-mazen-win-v2.mp3",
+  "assets/audio/voices/voice-mazen-win-v3.mp3"
+ ],
+ "voice-mazen-ult": [
+  "assets/audio/voices/mazen-ult.mp3",
+  "assets/audio/voices/voice-mazen-ult-v2.mp3",
+  "assets/audio/voices/voice-mazen-ult-v3.mp3"
+ ]
 }
