@@ -318,3 +318,8 @@ body.portrait #rotatehint{display:none}
 #trainhud .tr-row{display:flex;justify-content:space-between;gap:.6em}
 #trainhud .tr-row b{color:#ffd166}
 #trainhud .hint{opacity:.7;font-size:.86em;justify-content:center}
+
+/* زرار تنزيل الـAPK: بيتشال أوتوماتيك جوه نسخة الأندرويد */
+.btn.apk{display:none;text-decoration:none;text-align:center;align-items:center;justify-content:center;gap:.5em}
+.btn.apk.show{display:inline-flex}
+.btn.apk::before{content:'⤓';font-size:1.1em;line-height:1}

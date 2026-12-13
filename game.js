@@ -1,4 +1,4 @@
-const BUILD = 'v4';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v5';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 'use strict';
 /* ==========================================================================
    قتال الشلة — لعبة قتال ٢د على المتصفح
@@ -2611,6 +2611,15 @@ async function boot() {
 
   // أزرار
   $('#btn-play').addEventListener('click', () => { SFX.play('confirm'); UI.picks = [null, null]; UI.turn = 0; showScreen('select'); });
+  // زرار تنزيل الـAPK: بيظهر في المتصفح بس. جوه تطبيق الأندرويد (أوفلاين و من غير نت) بيتشال.
+  {
+    const apk = $('#btn-apk');
+    const inApk = !!window.__NANAA_APK__ || location.protocol === 'capacitor:' || location.protocol === 'file:';
+    if (apk && !inApk) {
+      apk.classList.add('show');
+      apk.addEventListener('click', () => SFX.play('ui'));
+    }
+  }
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
   $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });
   $$('[data-nav]').forEach(b => b.addEventListener('click', () => {
