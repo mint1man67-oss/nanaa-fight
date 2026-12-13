@@ -256,6 +256,7 @@ kbd{font-family:'Cairo',sans-serif;font-weight:800;font-size:.92em;background:#2
 #rotateover{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.2em;
   background:radial-gradient(70% 60% at 50% 40%,rgba(40,10,60,.96),rgba(6,3,12,.99));color:#f0e2fb;text-align:center}
 body.portrait #rotateover{display:flex}
+body.portrait.skiprot #rotateover{display:none}
 body.portrait #rotatehint{display:none}
 #rotateover .rot-ic{font-size:clamp(48px,12vw,90px);line-height:1;animation:rotSpin 2.4s ease-in-out infinite;color:#ffd166}
 #rotateover .rot-tx{font-family:'Cairo',sans-serif;font-weight:900;font-size:clamp(16px,4.2vw,26px);line-height:1.6}
@@ -265,3 +266,5 @@ body.portrait #rotatehint{display:none}
 /* كومبو: يكبر و يترعش مع كل هيتة */
 .combo.pop{animation:comboPop .26s ease-out}
 @keyframes comboPop{0%{transform:scale(1.55) rotate(-4deg)}55%{transform:scale(.94) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
+
+#rotateover .btn{min-width:min(240px,60vw);margin-top:.4em}

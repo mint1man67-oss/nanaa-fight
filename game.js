@@ -1255,6 +1255,14 @@ class AI {
     const dir = Math.sign(opp.x - f.x) || 1;
     this.t -= dt; this.atkCD -= dt; this.spCD -= dt; this.jumpCD -= dt;
 
+    // عقاب: الخصم لسه في ريكفري بعد ضربة اتصدّت → اضرب فوراً
+    const punishWindow = (opp.atkCD > 0.04 || (opp.state === 'attack' && opp.mt > opp.moveLen * 0.55)) && dist < 250;
+    if (punishWindow && this.atkCD <= 0 && Math.random() < 0.85) {
+      this.clear(f);
+      f.request('punch1');
+      this.atkCD = 0.35 + Math.random() * 0.25;
+      return;
+    }
     // رد فعل للضربة: يدفع
     if (opp.isAttacking() && dist < 240 && this.blockT <= 0 && Math.random() < this.p.react) {
       this.blockT = 0.30 + Math.random() * 0.25;
@@ -1469,7 +1477,8 @@ class Match {
     for (const p of this.props) {
       const front = (p.state === 'held' || p.state === 'air');
       if ((layer === 'front') !== front) continue;
-      const set = PROPSET[p.kind] && (PROPSET[p.kind][p.state === 'gone' ? 'break' : p.state]);
+      const key = p.state === 'held' ? 'hold' : p.state;   // الحالة held = فريمات hold
+      const set = PROPSET[p.kind] && PROPSET[p.kind][key];
       if (!set || !set.length) continue;
       let fr;
       if (p.state === 'air') fr = set[Math.floor(p.t * 12) % set.length];
@@ -1697,6 +1706,8 @@ class Match {
   }
 
   onBlock(attacker, target, box) {
+    // عقاب: الضربة على البلوك بتحمّل صاحبها ريكفري أطول، فاللي اتصد يقدر يرد
+    if (attacker) attacker.atkCD = (attacker.atkCD || 0) + 0.22;   // عقاب: ~١٣ فريم زيادة على البلوك
     this.freeze = 0.04;
     this.shake = Math.max(this.shake, 5);
     this.shakeT = 0.14;
@@ -2273,6 +2284,7 @@ function onMatchOver(m) {
     const p1w = m.result === 'p1', p2w = m.result === 'p2';
     $('#resultTitle').textContent = m.result === 'draw' ? 'تعادل' : `${p1w ? m.p1.name : m.p2.name} كسب`;
     $('#resultSub').textContent = `${m.p1.name} ${m.wins[0]} — ${m.wins[1]} ${m.p2.name}`;
+    if (m.finMessage) $('#resultTitle').textContent = (p1w ? m.p1.name : m.p2.name) + ' — ' + m.finMessage;   // فتاليتي / فوز ودي
     showScreen('result');
     MUSIC.play('menu');
   }, 900);
@@ -2336,7 +2348,7 @@ let acc = 0, lastT = performance.now();
 function loop(now) {
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
-  if (match && UI.screen === 'fight' && !document.body.classList.contains('portrait')) {
+  if (match && UI.screen === 'fight' && (!document.body.classList.contains('portrait') || document.body.classList.contains('skiprot'))) {
     acc += dt;
     let guard = 0;
     while (acc >= STEP && guard++ < 5) {
@@ -2363,6 +2375,7 @@ function pickStage(pref) {
 function layout() {
   const portrait = window.innerHeight > window.innerWidth * 1.06;
   document.body.classList.toggle('portrait', portrait);
+  if (!portrait) document.body.classList.remove('skiprot');   // رجع أفقي: التخطي بيتصفّر
   const stage = $('#stage');
   const w = window.innerWidth, h = window.innerHeight;
   const sCover = Math.max(w / VW, h / VH), sContain = Math.min(w / VW, h / VH);
@@ -2405,6 +2418,7 @@ async function boot() {
     return;
   }
   buildSelectGrid();
+  buildStagePicker();   // المراحل بقت محمّلة: ابني القايمة تاني
   showScreen('menu');
   requestAnimationFrame(loop);
 
@@ -2475,6 +2489,8 @@ async function boot() {
     });
   }
   bindTouch();
+  const rs = $('#rotSkip');
+  if (rs) rs.addEventListener('click', () => { document.body.classList.add('skiprot'); SFX.play('ui'); });
   initMenu();
 
   // حماية: أي تفاعل يشغّل الصوت
