@@ -5,7 +5,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text y=%2214%22 font-size=%2214%22>🥊</text></svg>">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#12071c">
-<title>قتال الشلة</title>
+<title>أحا فايت</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -95,7 +95,7 @@
     <!-- LOADING -->
     <section id="scr-loading" class="screen active">
       <div class="loadwrap">
-        <div class="logo">قتال الشلة</div>
+        <div class="logo">أحا فايت</div>
         <div class="loadbar"><i id="loadfill"></i></div>
         <div class="loadtxt" id="loadtxt">بنجهّز الشخصيات…</div>
       </div>
@@ -113,7 +113,7 @@
       <canvas class="in-dust" id="inDust" width="1280" height="720"></canvas>
       <div class="in-vig"></div>
       <div class="in-lines" id="inLines"></div>
-      <div class="in-title" id="inTitle"><b>أحا فايت</b><i>قتال الشلة</i></div>
+      <div class="in-title" id="inTitle"><b>أحا فايت</b></div>
       <button class="btn px in-skip" id="btnIntroSkip">تخطي ⏭</button>
       <div class="in-start" id="inStart">
         <button class="btn big px primary" id="btnIntroPlay">▶ ابدأ المقدمة</button>
@@ -132,7 +132,7 @@
       <canvas class="menu-char" id="menuCharR"></canvas>
       <div class="menu-wrap">
         <div class="title-block">
-          <div class="logo big">قتال الشلة</div>
+          <div class="logo big">أحا فايت</div>
           <div class="tagline"><span id="tagChars">١٣</span> شخصية · ١٢ حركة · لاعبين على نفس الجهاز أو على الهوت سبوت</div>
         </div>
         <nav class="menu-btns">
@@ -200,9 +200,12 @@
 
         <div class="sel-mid">
           <div class="sel-preview" id="preview">
-            <div class="pv-frame">
-              <canvas id="pvcanvas" width="360" height="420"></canvas>
-              <div class="pv-tag" id="pvTag">١</div>
+            <div class="pv-col">
+              <div class="pv-frame">
+                <canvas id="pvcanvas" width="360" height="420"></canvas>
+                <div class="pv-tag" id="pvTag">١</div>
+              </div>
+              <button class="pv-skin" id="pvSkin" hidden aria-label="تبديل السكن"><span class="arr">‹</span><b>السكن</b><span class="arr">›</span></button>
             </div>
             <div class="pv-info">
               <div class="pv-name" id="pvName">نعنع</div>

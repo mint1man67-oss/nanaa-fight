@@ -1,11 +1,11 @@
 'use strict';
-const BUILD = 'v38';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v39';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
 const APK_FILE = 'nanaa-fight.apk';
 /* ==========================================================================
-   قتال الشلة — لعبة قتال ٢د على المتصفح
+   أحا فايت — لعبة قتال ٢د على المتصفح
    شخصيات الشلة: ١٠ شخصيات × ١٢ حركة (أطلس ٤×١٢، خانة ٢٥٦، ارتكاز ١٢٨،٢٥٦)
    ========================================================================== */
 
@@ -28,6 +28,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const SFX = {
   ctx: null, master: null, buffers: {}, manifest: {}, sets: {}, ready: false,
   enabled: true, volume: 0.8,
+  lastPick: {},          // آخر نسخة اشتغلت لكل مفتاح صوت (عشان مفيش تكرار متتالي)
 
   boot() {
     if (this.ctx) {
@@ -147,8 +148,7 @@ const SFX = {
     const ctx = this.boot();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
-    const set = this.sets[name];
-    const key = (set && set.length) ? set[Math.floor(Math.random() * set.length)] : name;
+    const key = this.pickKey(name);
     const buf = this.buffers[key] || this.buffers[name];
     if (buf) { this.startBuffer(buf, opt); return; }
     // صوت شخصية لسه بيتحمّل: بنحجزه و نشغله أول ما يوصل (بدل ما يضيع)
@@ -164,6 +164,22 @@ const SFX = {
       return;
     }
     this.synth(name, opt);
+  },
+
+  /* اختيار النسخة: عشوائي، بس مش نفس النسخة اللي اشتغلت قبلها على طول */
+  pickKey(name) {
+    const set = this.sets[name];
+    if (!set || !set.length) return name;      // مفيش variants: الاسم زي ما هو
+    if (set.length === 1) return set[0];
+    const last = this.lastPick[name];
+    let k = set[Math.floor(Math.random() * set.length)];
+    if (k === last) {
+      // وقعنا على اللي اشتغل قبل كده: ناخد نسخة تانية غيرها بالظبط
+      const others = set.filter(x => x !== last);
+      k = others[Math.floor(Math.random() * others.length)];
+    }
+    this.lastPick[name] = k;
+    return k;
   },
 
   /* ---------- أصوات مصنوعة في الكود (بديل مؤقت لحد ما تتحط الملفات) ---------- */
@@ -305,16 +321,21 @@ function fade(audio, to, sec) {
 /* ---------- تحميل صور آمن: fetch → bitmap بمهلة، و لو فشلت بديل بدل ما اللعبة تعلّق ---------- */
 const IMG_TIMEOUT_MS = 5000;
 const IMG_FAILED = [];
-function imgFallback(name) {
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 64;
-  const x = c.getContext('2d');
-  x.fillStyle = '#c01262'; x.fillRect(0, 0, 64, 64);
-  x.strokeStyle = '#2a0b1c'; x.lineWidth = 6; x.strokeRect(3, 3, 58, 58);
-  x.fillStyle = '#fff'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('?', 32, 34);
-  c.__fallbackFor = name;
-  return c;
+/* مفيش بديل "مربع فيه علامة استفهام" خلاص: أي صورة بتفشل بترجع null،
+   و اللي بيرسم بيستخدم الفريمات أو بورتريه الشخصية. كده مستحيل يظهر مربع في اللعب. */
+const PORTRAIT_IMGS = {};
+function portraitImg(def) {                    // بورتريه الشخصية كصورة كانفس (تحميل كسول)
+  if (!def) return null;
+  const src = def.portrait || def.selPortrait;
+  if (!src) return null;
+  let im = PORTRAIT_IMGS[src];
+  if (!im) {
+    im = new Image();
+    im.decoding = 'async';
+    im.src = src;
+    PORTRAIT_IMGS[src] = im;
+  }
+  return (im.complete && im.naturalWidth) ? im : null;
 }
 let IMG_INFLIGHT = 0;
 const IMG_QUEUE = [];
@@ -367,22 +388,20 @@ function imgDirect(src) {                     // آخر حل: <img> مباشرة
     im.src = src;
   });
 }
-function loadImage(src, opts) {
-  const opt = opts || {};
-  const limit = opt.timeout || IMG_TIMEOUT_MS;
+function loadImageOnce(src, limit) {
   return imgSlot(() => new Promise(resolve => {
     let settled = false;
     const done = v => { if (!settled) { settled = true; resolve(v); } };
     const fail = (err) => {
       noteImgErr(src, err);
       console.warn('[img] failed:', src, err && err.message);
-      done(opt.fallback === false ? null : imgFallback(src));
+      done(null);
     };
     const timer = setTimeout(() => {
       IMG_FAILED.push(src);
       noteImgErr(src, new Error('timeout'));
       console.warn('[img] timeout:', src);
-      done(opt.fallback === false ? null : imgFallback(src));
+      done(null);
     }, limit);
     const finish = v => { clearTimeout(timer); done(v); };
     // ١) fetch → blob  ٢) XHR blob  ٣) <img> مباشرة
@@ -398,6 +417,18 @@ function loadImage(src, opts) {
       .then(img => finish(img))
       .catch(err => fail(err));
   }));
+}
+// تحميل صورة: محاولة، و لو فشلت بنعيد (الصور المهمة بس — الفريمات مبتعيدش عشان ميتأخرش التحميل)
+async function loadImage(src, opts) {
+  const opt = opts || {};
+  const limit = opt.timeout || IMG_TIMEOUT_MS;
+  const tries = 1 + Math.max(0, opt.retries || 0);
+  for (let i = 0; i < tries; i++) {
+    const v = await loadImageOnce(src, limit);
+    if (v) return v;
+    if (i < tries - 1) await new Promise(r => setTimeout(r, 400 + i * 600));
+  }
+  return null;
 }
 function blobToImg(blob) {
   return new Promise((res, rej) => {
@@ -470,7 +501,7 @@ async function loadAssets(onProgress) {
   const total = ids.length + 1;
   const before = IMG_ERR.count;
   await Promise.all(ids.map(async id => {
-    const img = await loadImage(roster[id].atlas);      // عمرها ما بترفض: بديل و نكمل
+    const img = await loadImage(roster[id].atlas, { timeout: 15000, retries: 2 });   // وقت أطول + إعادة محاولة
     ASSETS.chars[id] = img;
     done++; onProgress(done / total);
   }));
@@ -478,11 +509,11 @@ async function loadAssets(onProgress) {
   if (IMG_ERR.count - before >= ids.length) {
     throw new Error('assets-all-failed');
   }
-  const catImg = await loadImage((window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp');
+  const catImg = await loadImage((window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp', { timeout: 12000, retries: 2 });
   ASSETS.cats.img = catImg;
   // خلفيات المراحل: تتحمل من assets/stages.json (أو من الحزمة المضمّنة)
   await Promise.all(ASSETS.stages.map(async st => {
-    const im = await loadImage(st.image);
+    const im = await loadImage(st.image, { timeout: 12000, retries: 1 });
     if (im) ASSETS.stageImgs[st.id] = im;
   }));
   // (الباقي بيتحمّل في الخلفية — مفيش حاجة اختيارية توقف اللعبة)
@@ -653,7 +684,7 @@ class Fighter {
   // الفريمات بتتحمّل في الخلفية: لو وصلت بعد بداية الماتش، بنربطها هنا
   syncFrames() {
     if (this.frames || !this.needsFrames) return !!this.frames;   // اللي عنده أطلس سليم بيفضل عليه (مفيش تبديل في نص الماتش)
-    const set = ASSETS.frames && ASSETS.frames[this.id];
+    const set = framesFor(this.id);
     if (set && Object.keys(set).length) { this.frames = set; return true; }
     return false;
   }
@@ -740,14 +771,15 @@ class Fighter {
       if (fr) ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
     } else {
       if (this.needsFrames) {
-        // احتياطي: الصورة كاملة كستاند (لو الفريمات فشلت تحميل) بدل ما تختفي الشخصية
-        const im = this.atlas;
+        // احتياطي: صورة الشخصية (أطلس لو وصل، و إلا بورتريهها) بدل ما تختفي أو تبقى مربع
+        const im = (this.atlas && this.atlas.width) ? this.atlas : portraitImg(this.def);
         if (im && im.width) {
           const h = this.bodyH, w = h * (im.width / im.height);
           ctx.drawImage(im, -w / 2, -h, w, h);
         }
         ctx.restore(); return;
       }
+      if (!this.atlas || !this.atlas.width) { ctx.restore(); return; }   // الأطلس لسه مجاش: منرسمش حاجة غلط
       ctx.drawImage(this.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
     }
     ctx.restore();
@@ -1265,6 +1297,46 @@ async function loadFrameSets() {
     }
     jobs.push(Promise.all(mine).then(() => markDone(true)));
   }
+  // فريمات السكنات: نفس أسماء الحركات و نفس الارتكاز، الصور بس من فولدر السكن
+  const skinDefs = (idx && idx.skins) || (window.__INLINE && window.__INLINE.skins) || null;
+  if (skinDefs) {
+    ASSETS.skinFrames = ASSETS.skinFrames || {};
+    for (const [cid, list] of Object.entries(skinDefs)) {
+      const ch = idx.characters[cid];
+      if (!ch || !ch.moves || !list) continue;
+      SKINS.defs[cid] = list;
+      ASSETS.skinFrames[cid] = ASSETS.skinFrames[cid] || {};
+      for (const [sid, sk] of Object.entries(list)) {
+        jobs.push((async () => {
+          const dir = (sk && sk.dir) || (cid + '-' + sid);
+          const firstMv = ch.moves.idle ? 'idle' : Object.keys(ch.moves)[0];
+          const firstF = ch.moves[firstMv] && ch.moves[firstMv].frames && ch.moves[firstMv].frames[0];
+          if (!firstF) return;
+          // فحص سريع: لو أول فريم مش موجود، السكن لسه مش متولّد — منعملش ٧٠ طلب فاشل
+          const probe = await loadImg(base + dir + '/' + (typeof firstF === 'string' ? firstF : firstF.file));
+          if (!probe) return;
+          const out = {};
+          for (const [mv, m] of Object.entries(ch.moves)) {
+            const list2 = m.frames || [];
+            const imgs = await Promise.all(list2.map(f => loadImg(base + dir + '/' + (typeof f === 'string' ? f : f.file))));
+            if (!imgs.length || imgs.some(i => !i)) continue;
+            const fps = m.fps || 10, loop = !!m.loop;
+            const frame_ms = imgs.map(() => 1000 / fps);
+            const frames = imgs.map((im, i) => {
+              const f = list2[i];
+              if (typeof f === 'string') return { img: im, ax: anchor[0], ay: anchor[1], w: im.width, h: im.height };
+              return { img: im, ax: f.ax, ay: f.ay, w: f.w || im.width, h: f.h || im.height };
+            });
+            out[mv] = {
+              frames, loop, fps, frame_ms, dur: frame_ms.reduce((a, b) => a + b, 0),
+              scale: ch.scale || (ch.height ? ((ASSETS.roster[cid] && ASSETS.roster[cid].h) || ch.height) / ch.height : 1)
+            };
+          }
+          if (out.idle) ASSETS.skinFrames[cid][sid] = out;
+        })());
+      }
+    }
+  }
   await Promise.all(jobs);
 }
 
@@ -1520,7 +1592,7 @@ class Cat {
     if (this.facing < 0) ctx.scale(-1, 1);
     ctx.rotate(Math.sin(this.t * 14) * 0.12);
     const sc = 1.15;
-    ctx.drawImage(ASSETS.cats.img, idx * 256, cm.row * 256, 256, 256, -128 * sc, -230 * sc, 256 * sc, 256 * sc);
+    if (ASSETS.cats.img && ASSETS.cats.img.width) ctx.drawImage(ASSETS.cats.img, idx * 256, cm.row * 256, 256, 256, -128 * sc, -230 * sc, 256 * sc, 256 * sc);
     ctx.restore();
     }
     // خط سرعة
@@ -2789,6 +2861,21 @@ function saveSettings() {
   try { localStorage.setItem(SKEY, JSON.stringify(SETTINGS)); } catch (e) { }
 }
 
+/* ---------- السكنات: نفس الحركات و نفس الإحصاءات بالظبط — فريمات مختلفة بس ----------
+   تعريف السكنات في assets/frames/skins.json، و الفريمات في نفس شكل فريمات الشخصية
+   بس في فولدر تاني (مثال: assets/frames/nanaa-green/idle/0.webp).
+   لو فريمات السكن لسه مش موجودة، اللعبة بتكمل بفريمات الشخصية الأساسية زي ما هي. */
+const SKINS = { defs: {}, ready: {} };
+function skinIdFor(id) { return (SETTINGS.skins && SETTINGS.skins[id]) || 'default'; }
+function skinIds(id) { const d = SKINS.defs[id]; return d ? Object.keys(d) : []; }
+function skinSet(id, sid) {
+  if (!sid || sid === 'default') return null;
+  const s = ASSETS.skinFrames && ASSETS.skinFrames[id] && ASSETS.skinFrames[id][sid];
+  return (s && s.idle) ? s : null;                 // لازم idle على الأقل عشان نعتبره جاهز
+}
+function skinReady(id, sid) { return sid === 'default' || !!skinSet(id, sid); }
+function framesFor(id) { return skinSet(id, skinIdFor(id)) || (ASSETS.frames && ASSETS.frames[id]) || null; }
+
 const UI = { mode: 'cpu', picks: [null, null], turn: 0, hover: null, screen: 'loading', tower: { level: 1, max: 8, active: false } };
 
 const screens = {};
@@ -3047,7 +3134,41 @@ function updatePreview() {
   const moves = ASSETS.reg[id];
   const HIDDEN_MOVES = { fatality: 1, friend: 1 };
   $('#pvMoves').innerHTML = Object.keys(moves).filter(k => !HIDDEN_MOVES[k]).map(k => `<span>${MOVE_AR[k] || k}</span>`).join('');
+  updateSkinBtn(id);
   startPreviewAnim(id);
+}
+
+/* زرار السكن: بيظهر بس لما يبقى فيه سكن تاني فريماته متحمّلة فعلاً،
+   عشان محدش يدوس على حاجة مش بتغيّر حاجة. أول ما فريمات السكن توصل، بيظهر لوحده. */
+function skinChoices(id) {
+  return ['default'].concat(skinIds(id).filter(sid => skinReady(id, sid)));
+}
+function updateSkinBtn(id) {
+  const btn = $('#pvSkin');
+  if (!btn) return;
+  const list = skinChoices(id || '');
+  if (list.length < 2) { btn.hidden = true; return; }
+  const cur = skinIdFor(id);
+  const def = (SKINS.defs[id] || {})[cur] || {};
+  btn.hidden = false;
+  btn.querySelector('b').textContent = cur === 'default' ? 'السكن الأساسي' : (def.name || cur);
+}
+function cycleSkin() {
+  const id = UI.hover || UI.picks[0] || Object.keys(ASSETS.roster)[0];
+  if (!id) return;
+  const list = skinChoices(id);
+  if (list.length < 2) return;
+  const cur = skinIdFor(id);
+  const at = Math.max(0, list.indexOf(cur));
+  const next = list[(at + 1) % list.length];
+  SETTINGS.skins = SETTINGS.skins || {};
+  SETTINGS.skins[id] = next;
+  saveSettings();
+  SFX.play('ui');
+  updatePreview();
+  const btn = $('#pvSkin');
+  if (btn && !btn.hidden) btn.classList.add('pop');
+  setTimeout(() => { const b = $('#pvSkin'); if (b) b.classList.remove('pop'); }, 220);
 }
 
 const PV_PORTRAITS = {};
@@ -3088,7 +3209,8 @@ function startPreviewAnim(id) {
     ctx.save();
     ctx.translate(W / 2, H - 38);
     ctx.imageSmoothingEnabled = false;
-    const setF = ASSETS.frames[id] && ASSETS.frames[id].idle;   // فريمات الشخصية نفسها (مش أطلس شخصية تانية)
+    const fs = framesFor(id);
+    const setF = fs && fs.idle;   // فريمات الشخصية نفسها (أو فريمات السكن المختار)
     if (setF && setF.frames.length) {
       let acc2 = 0, i2 = 0;
       for (let i = 0; i < setF.frame_ms.length; i++) { acc2 += setF.frame_ms[i] / 1000; if (tt < acc2) { i2 = i; break; } i2 = i; }
@@ -3318,13 +3440,14 @@ function loadRestAssets() {
     await step(loadFXSheets, 'fx');
     await step(loadPropSet, 'propSet');
     ASSETS.restReady = true;
+    if (UI.screen === 'select') updatePreview();      // ممكن السكن بقى جاهز بعد ما الفريمات حمّلت
   })();
   return REST_PROMISE;
 }
 
 function attachFrames(f) {
   if (!f) return;
-  const set = ASSETS.frames && ASSETS.frames[f.id];
+  const set = framesFor(f.id);
   f.frames = (set && Object.keys(set).length) ? set : null;
 }
 
@@ -3703,6 +3826,8 @@ async function boot() {
   });
   $('#btnStart').addEventListener('click', startMatch);
   $('#btnRematch').addEventListener('click', () => { SFX.play('confirm'); startMatch(); });
+  const skinBtn = $('#pvSkin');
+  if (skinBtn) skinBtn.addEventListener('click', cycleSkin);
   $('#btnChangeChar').addEventListener('click', () => { SFX.play('ui'); UI.picks = [null, null]; UI.turn = 0; showScreen('select'); });
   $('#btnToMenu').addEventListener('click', () => { SFX.play('ui'); match = null; showScreen('menu'); });
   $('#pausebtn').addEventListener('click', togglePause);
