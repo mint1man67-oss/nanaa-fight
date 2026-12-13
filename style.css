@@ -323,3 +323,20 @@ body.portrait #rotatehint{display:none}
 .btn.apk{display:none;text-decoration:none;text-align:center;align-items:center;justify-content:center;gap:.5em}
 .btn.apk.show{display:inline-flex}
 .btn.apk::before{content:'⤓';font-size:1.1em;line-height:1}
+
+/* ===== الهوت سبوت ===== */
+#scr-net{display:flex;align-items:center;justify-content:center}
+.net-wrap{width:min(92vw,820px);display:flex;flex-direction:column;gap:14px;align-items:center;padding:18px}
+.net-title{font-family:'Lalezar',sans-serif;font-size:clamp(24px,4vw,42px);color:#ffd166;text-shadow:0 4px 0 #3a0a22,0 0 22px rgba(255,90,164,.5)}
+.net-sub{color:#d9c2ee;font-size:clamp(13px,1.6vw,17px);text-align:center}
+.net-pick{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.net-pick button{width:84px;height:104px;border:3px solid #0d0514;border-radius:12px;background:linear-gradient(180deg,#3a1a52,#1c0e28);box-shadow:0 5px 0 #0d0514;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:6px;color:#fff;font-family:'Cairo',sans-serif;font-weight:800;font-size:12px}
+.net-pick button img{width:64px;height:64px;object-fit:contain;image-rendering:pixelated}
+.net-pick button.on{border-color:#ff5aa4;box-shadow:0 5px 0 #0d0514,0 0 18px rgba(255,90,164,.6)}
+.net-panel{width:100%;max-width:520px;background:rgba(20,8,30,.85);border:3px solid #0d0514;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.net-panel.hidden{display:none}
+.net-row{display:flex;justify-content:space-between;gap:10px;color:#e8d8f6;font-size:clamp(13px,1.6vw,16px)}
+.net-row b{color:#ffd166;direction:ltr;unicode-bidi:embed;font-weight:800}
+.net-qr{display:flex;justify-content:center;padding:6px}
+.net-qr img{width:180px;height:180px;background:#fff;border-radius:8px;image-rendering:pixelated}
+.net-qr img:not([src]){display:none}

@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v9';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v10';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -821,6 +821,16 @@ function rectHit(a, b) {
 
 const FX = { parts: [], rings: [], floats: [], sprites: [] };
 
+// هل احنا شغالين جوه تطبيق الأندرويد؟ (مكان واحد يستخدمه كل حاجة)
+function isNativeApp() {
+  try {
+    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return true;
+  } catch (e) { }
+  if (location.protocol === 'capacitor:' || location.protocol === 'file:') return true;
+  if (location.hostname === 'localhost' && !!window.Capacitor) return true;
+  return !!window.__NANAA_APK__;
+}
+
 // هل فيه نسخة APK منشورة فعلاً؟ الفحص مرة واحدة عند فتح القايمة.
 // أول حاجة: HEAD على لينك التحميل. لو المتصفح منع قراءة الرد (CORS من github.com)
 // بنسأل GitHub API و نتأكد إن فيه أصل اسمه nanaa-fight.apk — و إلا الزرار يفضل مخفي.
@@ -1372,6 +1382,7 @@ class Match {
     this.cfg = cfg;
     this.mode = cfg.mode || 'cpu';
     this.training = this.mode === 'training';
+    this.net = this.mode === 'net' ? 'host' : this.mode === 'netguest' ? 'guest' : null;   // هوت سبوت
     this.p1 = new Fighter(cfg.p1, 400, 1, {});
     this.p2 = new Fighter(cfg.p2, 880, -1, { isCPU: cfg.mode === 'cpu', ai: cfg.mode === 'cpu' ? new AI(cfg.difficulty) : null });
     if (this.mode === 'training') { this.p2.isCPU = false; this.p2.ai = null; }
@@ -1785,6 +1796,58 @@ class Match {
     this.announce(winner === 'draw' ? 'تعادل' : (w ? `${w.name} كسب الجولة` : 'خلص الوقت'), 1.8);
   }
 
+  /* ---------- هوست: ضغطات الضيف + إرسال الحالة ---------- */
+  netHostUpdate(dt) {
+    const p = this.p2, r = NET.remote;
+    p.input.left = !!r.l; p.input.right = !!r.r; p.input.up = !!r.u; p.input.down = !!r.d;
+    if (r.a && !this._na) p.request(p.isAttacking() && p.act && p.act.data.cancel ? p.act.data.cancel[0] : 'punch1');
+    if (r.s1 && !this._ns1) p.request('special1');
+    if (r.s2 && !this._ns2) p.request('special2');
+    if (r.b && !this._nb) p.request('ultimate');
+    this._na = r.a; this._ns1 = r.s1; this._ns2 = r.s2; this._nb = r.b;
+    this._sendT = (this._sendT || 0) + dt * 1000;
+    if (this._sendT >= NET_STATE_MS) {
+      this._sendT = 0;
+      const snap = f => ({
+        x: Math.round(f.x), st: f.move, hp: Math.round(f.hp), d: f.facing,
+        f: Math.round(100 * clamp((f.mt || 0) / Math.max(0.001, f.moveLen || 0.4), 0, 1))
+      });
+      netSend({ t: 'state', tick: ++NET.tick, p1: snap(this.p1), p2: snap(this.p2), fx: [], t: Date.now(), tm: Math.round(this.timer) });
+    }
+    if (performance.now() - NET.lastHeard > NET_TIMEOUT_MS) netLost();
+  }
+
+  /* ---------- جيست: بنرندر اللي وصله بس ---------- */
+  netGuestUpdate(dt) {
+    netGuestTick(dt);
+    const b = NET.next;
+    if (!b) { this.time += dt; return; }
+    const a = NET.prev;
+    const now = performance.now() - NET_DELAY_MS;
+    const k = a ? clamp((now - a.at) / Math.max(1, b.at - a.at), 0, 1) : 1;
+    const put = (f, sa, sb) => {
+      f.x = sa ? sa.x + (sb.x - sa.x) * k : sb.x;
+      f.hp = sb.hp;
+      if (sb.d) f.facing = sb.d;
+      if (sb.st && sb.st !== f.move) f.setMove(sb.st, true);
+      f.mt = (sb.f / 100) * (f.moveLen || 0.4);
+    };
+    put(this.p1, a && a.p1, b.p1);
+    put(this.p2, a && a.p2, b.p2);
+    if (typeof b.tm === 'number') this.timer = b.tm;
+    this.phase = 'fight';
+    this.time += dt;
+  }
+
+  /* ---------- شاشة نهاية الجيست ---------- */
+  netShowEnd(winner) {
+    this.result = winner;
+    const t = winner === 'p2' ? 'كسبت!' : winner === 'p1' ? 'خسرت' : 'تعادل';
+    if ($('#resultTitle')) $('#resultTitle').textContent = t;
+    if ($('#resultSub')) $('#resultSub').textContent = 'لعبة هوت سبوت';
+    showScreen('result');
+  }
+
   update(dt) {
     this.time += dt;
     if (this.paused) return;
@@ -1794,6 +1857,9 @@ class Match {
     if (this.freeze > 0) { this.freeze -= dt; return; }
 
     if (this.ann) { this.ann.t += dt; if (this.ann.t > this.ann.dur) this.ann = null; }
+
+    if (this.net === 'guest') { this.netGuestUpdate(dt); return; }
+    if (this.net === 'host') this.netHostUpdate(dt);
 
     // ضبط وش الشخصيات
     const opp1 = this.p2, opp2 = this.p1;
@@ -1996,6 +2062,210 @@ class Match {
     ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
     ctx.restore();
   }
+}
+
+
+/* ==========================================================================
+   7.5) الهوت سبوت: الهوست هو اللي بيحسب كل حاجة، الجيست بيرندر اللي وصله
+   ========================================================================== */
+const NET = {
+  role: null,            // 'host' | 'guest'
+  slot: 1,
+  bridge: null,
+  ws: null,
+  status: 'idle',        // idle | waiting | connected | ready | error
+  clients: 0,
+  hostChar: null,
+  guestChar: null,
+  tick: 0,
+  remote: { l: 0, r: 0, u: 0, d: 0, a: 0, b: 0, s1: 0, s2: 0 },
+  prev: null, next: null,
+  lastHeard: 0,
+  sendT: 0,
+  info: null,
+  err: '',
+};
+const NET_STATE_MS = 40;      // ٢٥ snapshot في الثانية
+const NET_INPUT_MS = 33;      // ٣٠ input في الثانية
+const NET_TIMEOUT_MS = 2000;  // بعدها بنقول الاتصال قطع
+const NET_DELAY_MS = 70;      // تأخير الرندر عند الجيست عشان الحركة تبقى ناعمة
+
+function netBridge() {
+  const b = window.__NANAA_NET__;
+  return (b && typeof b.send === 'function') ? b : null;
+}
+function netSend(obj) {
+  const s = JSON.stringify(obj);
+  if (NET.bridge) { try { NET.bridge.send(s); } catch (e) { } return; }
+  if (NET.ws && NET.ws.readyState === 1) { try { NET.ws.send(s); } catch (e) { } }
+}
+function netParse(d) {
+  if (typeof d === 'string') { try { return JSON.parse(d); } catch (e) { return null; } }
+  return (d && typeof d === 'object') ? d : null;
+}
+function netOpenWs(url, onOpen, onClose) {
+  try {
+    NET.ws = new WebSocket(url);
+    NET.ws.addEventListener('open', () => { if (onOpen) onOpen(); });
+    NET.ws.addEventListener('close', () => { if (onClose) onClose(); });
+    NET.ws.addEventListener('error', () => { if (onClose) onClose(); });
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------- الهوست ---------- */
+function netHostStart(charId) {
+  NET.role = 'host'; NET.slot = 1; NET.hostChar = charId; NET.guestChar = null;
+  NET.status = 'waiting'; NET.clients = 1; NET.err = '';
+  NET.bridge = netBridge();
+  if (NET.bridge) {
+    try { NET.info = NET.bridge.info ? NET.bridge.info() : null; } catch (e) { NET.info = null; }
+    if (typeof NET.bridge.onMessage === 'function') {
+      NET.bridge.onMessage(m => { const d = netParse(m && m.data); if (d && d.t) netHostMessage(d); });
+    }
+    if (typeof NET.bridge.onClient === 'function') {
+      NET.bridge.onClient(m => {
+        const ev = (m && m.event) || '';
+        if (ev === 'connect' || ev === 'open' || ev === 'join') { NET.clients = Math.max(2, netClientCount()); netRefresh(); }
+        else if (ev === 'close' || ev === 'disconnect' || ev === 'leave') { netLost(); }
+      });
+    }
+  } else {
+    // مفيش bridge (اختبار في المتصفح): بنفتح WebSocket على سيرفر الهوست
+    const relay = new URLSearchParams(location.search).get('netrelay') || ('ws://' + location.host + '/ws');
+    netOpenWs(relay, () => { netSend({ t: 'host' }); }, () => { if (NET.role === 'host') netLost(); });
+  }
+  netRefresh();
+}
+function netClientCount() {
+  try { const c = NET.bridge && NET.bridge.clients ? NET.bridge.clients() : null; return Array.isArray(c) ? c.length : (typeof c === 'number' ? c : 0); } catch (e) { return 0; }
+}
+function netHostMessage(m) {
+  if (NET.role !== 'host') return;
+  if (m.t === 'join') {
+    NET.clients = 2; NET.status = 'connected'; NET.lastHeard = performance.now();
+    netSend({ t: 'welcome', slot: 2 });
+    netRefresh();
+    if (!match) netHostBegin();
+  } else if (m.t === 'input') {
+    const k = m.k || {};
+    NET.remote = { l: k.l ? 1 : 0, r: k.r ? 1 : 0, u: k.u ? 1 : 0, d: k.d ? 1 : 0, a: k.a ? 1 : 0, b: k.b ? 1 : 0, s1: k.s1 ? 1 : 0, s2: k.s2 ? 1 : 0 };
+    NET.lastHeard = performance.now();
+    if (NET.status !== 'ready') { NET.status = 'ready'; netRefresh(); }
+  }
+}
+function netHostBegin() {
+  if (!NET.hostChar) return;
+  const pool = Object.keys(ASSETS.roster).filter(x => x !== NET.hostChar);
+  NET.guestChar = NET.guestChar || pick(pool);
+  netSend({ t: 'start', stage: SETTINGS.stage || 'random', chars: [NET.hostChar, NET.guestChar] });
+  UI.picks = [NET.hostChar, NET.guestChar];
+  UI.mode = 'net';
+  startMatch();
+  NET.lastHeard = performance.now();
+}
+
+/* ---------- الجيست ---------- */
+function netGuestConnect(url) {
+  NET.role = 'guest'; NET.slot = 2; NET.status = 'connecting'; NET.err = '';
+  const target = url || ('ws://' + location.host + '/ws');
+  const ok = netOpenWs(target, () => { netSend({ t: 'join' }); }, () => { netLost(); });
+  if (!ok) { netLost(); return; }
+  if (NET.ws) {
+    NET.ws.addEventListener('message', ev => { const d = netParse(ev.data); if (d && d.t) netGuestMessage(d); });
+  }
+}
+function netGuestMessage(m) {
+  if (NET.role !== 'guest') return;
+  NET.lastHeard = performance.now();
+  if (m.t === 'welcome') { NET.slot = m.slot || 2; NET.status = 'connected'; }
+  else if (m.t === 'start') {
+    NET.hostChar = m.chars[0]; NET.guestChar = m.chars[1];
+    UI.picks = [NET.hostChar, NET.guestChar];
+    UI.mode = 'netguest';
+    startMatch();
+  } else if (m.t === 'state') {
+    NET.prev = NET.next;
+    NET.next = { at: performance.now(), p1: m.p1, p2: m.p2, fx: m.fx || [], tm: m.tm };
+  } else if (m.t === 'end') {
+    if (match) match.netShowEnd(m.winner);
+  }
+}
+
+/* ---------- قطع الاتصال ---------- */
+function netLost() {
+  if (!NET.role) return;
+  const playing = !!(match && match.net);
+  if (NET.ws) { try { NET.ws.close(); } catch (e) { } }
+  NET.status = playing ? 'error' : 'idle';
+  NET.err = playing ? 'الاتصال قطع' : '';
+  if (playing) {
+    match = null;
+    showScreen('net');
+    netRefresh();
+  } else {
+    NET.role = null; NET.clients = 0;
+  }
+}
+
+/* ---------- شاشة الهوت سبوت ---------- */
+function netRefresh() {
+  const st = $('#netStatus'), ct = $('#netCount'), urlEl = $('#netUrl'), qrEl = $('#netQr'), wait = $('#netWait');
+  if (!st) return;
+  if (wait) wait.classList.toggle('hidden', NET.role !== 'host' || NET.status === 'idle');
+  const info = NET.info || {};
+  const url = info.url || '';
+  if (urlEl) urlEl.textContent = url || (NET.role === 'host' ? '—' : '');
+  if (qrEl && url && !qrEl.dataset.url && NET.bridge && NET.bridge.qr) {
+    try { qrEl.src = NET.bridge.qr(url); qrEl.dataset.url = url; } catch (e) { }
+  }
+  const ready = info.ready !== false && !!url;
+  const label = NET.status === 'error' ? 'الاتصال قطع — ارجع و ابدأ من جديد'
+    : NET.status === 'ready' ? 'جاهز — يلا نلعب'
+      : NET.status === 'connected' ? 'اتوصل — بجهّز الماتش'
+        : NET.status === 'waiting' ? (ready ? 'مستني حد يفتح اللينك' : 'بجهّز الشبكة…')
+          : 'بجهّز الشبكة…';
+  st.textContent = label;
+  if (ct) ct.textContent = String(Math.max(1, NET.clients));
+}
+
+function renderNetPick() {
+  const box = $('#netPick');
+  if (!box) return;
+  box.innerHTML = '';
+  Object.entries(ASSETS.roster).forEach(([id, c]) => {
+    const b = document.createElement('button');
+    b.dataset.id = id;
+    b.innerHTML = `<img src="${c.portrait || ''}" alt=""><span>${c.name}</span>`;
+    b.addEventListener('click', () => {
+      SFX.play('confirm');
+      $$('#netPick button').forEach(x => x.classList.toggle('on', x === b));
+      netHostStart(id);
+    });
+    box.appendChild(b);
+  });
+}
+
+/* ---------- ضغطات الجيست ---------- */
+function netGuestInput(act, down) {
+  if (!match || match.net !== 'guest') return false;
+  const map = { left: 'l', right: 'r', up: 'u', down: 'd', light: 'a', special1: 's1', special2: 's2', ult: 'b', dash: 'b', grab: 'a' };
+  const key = map[act];
+  if (!key) return false;
+  if (down) NET.remote[key] = 1;
+  else if (key === 'l' || key === 'r' || key === 'u' || key === 'd') NET.remote[key] = 0;
+  return true;
+}
+function netGuestTick(dt) {
+  if (NET.role !== 'guest') return;
+  NET.sendT += dt * 1000;
+  if (NET.sendT >= NET_INPUT_MS) {
+    NET.sendT = 0;
+    netSend({ t: 'input', seq: ++NET.tick, k: Object.assign({}, NET.remote) });
+    // الضغطات اللحظية بتتبعت مرة واحدة
+    NET.remote.a = 0; NET.remote.b = 0; NET.remote.s1 = 0; NET.remote.s2 = 0;
+  }
+  if (performance.now() - NET.lastHeard > NET_TIMEOUT_MS) netLost();
 }
 
 /* ==========================================================================
@@ -2312,6 +2582,7 @@ window.addEventListener('keydown', e => {
   }
   const k = KEYS[e.code];
   if (!k || !match || UI.screen !== 'fight') return;
+  if (match.net === 'guest') { e.preventDefault(); netGuestInput(k[1], true); return; }
   e.preventDefault();
   const f = fighterFor(k[0]);
   if (!f) return;
@@ -2328,6 +2599,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => {
   const k = KEYS[e.code];
   if (!k || !match) return;
+  if (match.net === 'guest') { netGuestInput(k[1], false); return; }
   const f = fighterFor(k[0]);
   if (!f) return;
   const act = k[1];
@@ -2356,6 +2628,7 @@ function bindTouch() {
     const on = (e) => {
       e.preventDefault();
       btn.classList.add('press');
+      if (match && match.net === 'guest') { netGuestInput(act, true); return; }
       const f = match && match.p1;
       if (!f) return;
       if (act === 'left' || act === 'right' || act === 'down') f.input[act] = true;
@@ -2367,6 +2640,7 @@ function bindTouch() {
     const off = (e) => {
       e.preventDefault();
       btn.classList.remove('press');
+      if (match && match.net === 'guest') { netGuestInput(act, false); return; }
       const f = match && match.p1;
       if (!f) return;
       if (act === 'left' || act === 'right' || act === 'down') f.input[act] = false;
@@ -2417,6 +2691,7 @@ function startMatch() {
 }
 
 function onMatchOver(m) {
+  if (m && m.net === 'host') netSend({ t: 'end', winner: m.result || 'draw' });
   setTimeout(() => {
     if (!match || match !== m) return;
     if (UI.mode === 'tower') {
@@ -2602,6 +2877,19 @@ async function boot() {
   screens.fight.className = 'screen';
 
   MUSIC.init();
+  // لو الصفحة دي متفتوحة من سيرفر الهوست (مش جوه تطبيق الأندرويد و مش على جيت هَب)
+  // بنحاول نتصل كضيف. لو مفيش سيرفر، بنكمل لعب عادي من غير أي رسالة.
+  (function netAutoGuest() {
+    try {
+      if (netBridge()) return;                       // جوه الـAPK: فيه bridge
+      if (isNativeApp()) return;                     // جوه التطبيق من غير bridge: مش ضيف
+      if (/github\.io$/.test(location.hostname)) return;
+      const q = new URLSearchParams(location.search);
+      if (q.get('netrelay')) return;                 // ده هوست اختبار
+      const target = q.get('netguest') || ('ws://' + location.host + '/ws');
+      setTimeout(() => { if (!NET.role && !match) netGuestConnect(target); }, 700);
+    } catch (e) { }
+  })();
   SFX.boot();
 
   try { await Promise.all([document.fonts.load('900 40px Cairo'), document.fonts.load('800 20px Cairo'), document.fonts.load('600 16px Cairo'), document.fonts.load('400 20px Lalezar')]); } catch (e) { }
@@ -2641,13 +2929,20 @@ async function boot() {
   // جوه تطبيق الأندرويد (أوفلاين و من غير نت) بيتشال خالص.
   {
     const apk = $('#btn-apk');
-    const inApk = !!window.__NANAA_APK__ || location.protocol === 'capacitor:' || location.protocol === 'file:';
+    const inApk = isNativeApp();
     if (apk && !inApk) {
       apk.addEventListener('click', () => SFX.play('ui'));
       // فحص واحد عند فتح القايمة: الزرار مبيظهرش غير لما النسخة تكون موجودة فعلاً
       apkAvailable().then(ok => apk.classList.toggle('show', ok));
     }
   }
+  $('#btn-net').addEventListener('click', () => {
+    SFX.play('confirm');
+    NET.role = null; NET.status = 'idle'; NET.clients = 1; NET.info = null;
+    renderNetPick();
+    showScreen('net');
+    netRefresh();
+  });
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
   $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });
   $$('[data-nav]').forEach(b => b.addEventListener('click', () => {

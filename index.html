@@ -119,9 +119,30 @@
           <button class="btn big px primary" id="btn-play">العب</button>
           <button class="btn px" id="btn-settings">إعدادات</button>
           <button class="btn px" id="btn-help">مساعدة</button>
+          <button class="btn px" id="btn-net">لعب على الهوت سبوت</button>
           <a class="btn px apk" id="btn-apk" href="https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk" target="_blank" rel="noopener">نزّل اللعبة APK</a>
         </nav>
         <div class="menu-foot">اضغط على أي حاجة عشان تبدأ</div>
+      </div>
+    </section>
+
+
+    <!-- HOTSPOT / NETPLAY -->
+    <section id="scr-net" class="screen">
+      <div class="net-wrap">
+        <div class="net-title">لعب على الهوت سبوت</div>
+        <div class="net-sub" id="netSub">اختار شخصيتك، و صاحبك يفتح اللينك على موبايله</div>
+
+        <div class="net-pick" id="netPick"></div>
+
+        <div class="net-panel hidden" id="netWait">
+          <div class="net-row"><span>اللينك</span><b id="netUrl">—</b></div>
+          <div class="net-qr"><img id="netQr" alt="QR" /></div>
+          <div class="net-row"><span>الحالة</span><b id="netStatus">بجهّز الشبكة…</b></div>
+          <div class="net-row"><span>اللاعبين</span><b id="netCount">١</b></div>
+        </div>
+
+        <button class="btn px" id="netBack" data-nav="menu">رجوع</button>
       </div>
     </section>
 
