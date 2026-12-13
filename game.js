@@ -1,5 +1,9 @@
-const BUILD = 'v5';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 'use strict';
+const BUILD = 'v6';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+// رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
+const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
+const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
+const APK_FILE = 'nanaa-fight.apk';
 /* ==========================================================================
    قتال الشلة — لعبة قتال ٢د على المتصفح
    شخصيات الشلة: ١٠ شخصيات × ١٢ حركة (أطلس ٤×١٢، خانة ٢٥٦، ارتكاز ١٢٨،٢٥٦)
@@ -2611,13 +2615,21 @@ async function boot() {
 
   // أزرار
   $('#btn-play').addEventListener('click', () => { SFX.play('confirm'); UI.picks = [null, null]; UI.turn = 0; showScreen('select'); });
-  // زرار تنزيل الـAPK: بيظهر في المتصفح بس. جوه تطبيق الأندرويد (أوفلاين و من غير نت) بيتشال.
+  // زرار تنزيل الـAPK: بيظهر في المتصفح بس، و بعد ما يتأكد إن فيه نسخة منشورة فعلاً.
+  // جوه تطبيق الأندرويد (أوفلاين و من غير نت) بيتشال خالص.
   {
     const apk = $('#btn-apk');
     const inApk = !!window.__NANAA_APK__ || location.protocol === 'capacitor:' || location.protocol === 'file:';
     if (apk && !inApk) {
-      apk.classList.add('show');
       apk.addEventListener('click', () => SFX.play('ui'));
+      // فحص واحد عند فتح القايمة: لو مفيش release أو الشبكة فشلت، الزرار يفضل مخفي
+      fetch(APK_API, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } })
+        .then(r => (r.ok ? r.json() : null))
+        .then(j => {
+          const has = !!(j && (j.assets || []).some(a => a.name === APK_FILE));
+          apk.classList.toggle('show', has);
+        })
+        .catch(() => apk.classList.remove('show'));
     }
   }
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
