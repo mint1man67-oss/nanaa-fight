@@ -1,1 +1,109 @@
-{"spark-light":{"canvas":192,"anchor":"centre","fps":12,"frames":["spark-light/0.webp","spark-light/1.webp","spark-light/2.webp","spark-light/3.webp","spark-light/4.webp"]},"spark-heavy":{"canvas":256,"anchor":"centre","fps":12,"frames":["spark-heavy/0.webp","spark-heavy/1.webp","spark-heavy/2.webp","spark-heavy/3.webp","spark-heavy/4.webp"]},"spark-ult":{"canvas":320,"anchor":"centre","fps":12,"frames":["spark-ult/0.webp","spark-ult/1.webp","spark-ult/2.webp","spark-ult/3.webp","spark-ult/4.webp"]},"spark-block":{"canvas":192,"anchor":"centre","fps":12,"frames":["spark-block/0.webp","spark-block/1.webp","spark-block/2.webp"]},"dust":{"canvas":256,"anchor":"bottom","fps":12,"frames":["dust/0.webp","dust/1.webp","dust/2.webp","dust/3.webp"]},"faris":{"canvas":128,"anchor":"centre","fps":14,"frames":["faris/0.webp","faris/1.webp","faris/2.webp","faris/3.webp"]},"ziadwind":{"canvas":256,"anchor":"centre","fps":10,"frames":["ziad-wind/0.webp","ziad-wind/1.webp","ziad-wind/2.webp","ziad-wind/3.webp","ziad-wind/4.webp","ziad-wind/5.webp"]},"rock":{"canvas":96,"anchor":"centre","fps":14,"frames":["rock/0.webp","rock/1.webp","rock/2.webp"]}}
+{
+ "spark-light": {
+  "canvas": 192,
+  "anchor": "centre",
+  "fps": 12,
+  "frames": [
+   "spark-light/0.webp",
+   "spark-light/1.webp",
+   "spark-light/2.webp",
+   "spark-light/3.webp",
+   "spark-light/4.webp"
+  ]
+ },
+ "spark-heavy": {
+  "canvas": 256,
+  "anchor": "centre",
+  "fps": 12,
+  "frames": [
+   "spark-heavy/0.webp",
+   "spark-heavy/1.webp",
+   "spark-heavy/2.webp",
+   "spark-heavy/3.webp",
+   "spark-heavy/4.webp"
+  ]
+ },
+ "spark-ult": {
+  "canvas": 320,
+  "anchor": "centre",
+  "fps": 12,
+  "frames": [
+   "spark-ult/0.webp",
+   "spark-ult/1.webp",
+   "spark-ult/2.webp",
+   "spark-ult/3.webp",
+   "spark-ult/4.webp"
+  ]
+ },
+ "spark-block": {
+  "canvas": 192,
+  "anchor": "centre",
+  "fps": 12,
+  "frames": [
+   "spark-block/0.webp",
+   "spark-block/1.webp",
+   "spark-block/2.webp"
+  ]
+ },
+ "dust": {
+  "canvas": 256,
+  "anchor": "bottom",
+  "fps": 12,
+  "frames": [
+   "dust/0.webp",
+   "dust/1.webp",
+   "dust/2.webp",
+   "dust/3.webp"
+  ]
+ },
+ "faris": {
+  "canvas": 128,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "faris/0.webp",
+   "faris/1.webp",
+   "faris/2.webp",
+   "faris/3.webp"
+  ]
+ },
+ "ziadwind": {
+  "canvas": 256,
+  "anchor": "centre",
+  "fps": 10,
+  "frames": [
+   "ziad-wind/0.webp",
+   "ziad-wind/1.webp",
+   "ziad-wind/2.webp",
+   "ziad-wind/3.webp",
+   "ziad-wind/4.webp",
+   "ziad-wind/5.webp"
+  ]
+ },
+ "rock": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "rock/0.webp",
+   "rock/1.webp",
+   "rock/2.webp"
+  ]
+ },
+ "dumbbell": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "dumbbell/0.webp"
+  ]
+ },
+ "treadmill": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "treadmill/0.webp"
+  ]
+ }
+}

@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v43';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v44';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -574,7 +574,8 @@ const CH_STATS = {
   'nanaa-small':  { dmg: 0.86, spd: 1.26, hp: 84,  tag: 'صغير و سريع' },
   'ziad-mohamed': { dmg: 1.20, spd: 0.94, hp: 102, tag: 'أعلى ضرر' },
   'faris':        { dmg: 1.02, spd: 1.08, hp: 98,  tag: 'مدى بعيد' },
-  'daki':         { dmg: 1.12, spd: 1.15, hp: 92,  tag: 'قوي و سريع' }
+  'daki':         { dmg: 1.12, spd: 1.15, hp: 92,  tag: 'قوي و سريع' },
+  'mazen':        { dmg: 1.16, spd: 1.02, hp: 104, tag: 'ملاكم' }
 };
 function chStats(id) { return CH_STATS[id] || { dmg: 1, spd: 1, hp: 100, tag: '' }; }
 
@@ -582,7 +583,7 @@ function chStats(id) { return CH_STATS[id] || { dmg: 1, spd: 1, hp: 100, tag: ''
 function isSheetImg(img) { return !!img && img.width >= 256 && img.height >= 256 && img.width % 256 === 0 && img.height % 256 === 0; }
 
 const MV_LABEL = { punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣', special1: 'مهارة ١', special2: 'مهارة ٢', special2m: 'مهارة ٢', ultimate: 'الالتميت', idle: 'وقوف', walk: 'مشي', jump: 'نطة', mobility: 'داش', hurt: 'استقبال ضربة', down: 'على الأرض', win: 'فوز', death: 'موت' };
-const PROJ_TYPE = { nanaa: 'cat', livo: 'code', daki: 'rock' };
+const PROJ_TYPE = { nanaa: 'cat', livo: 'code', daki: 'rock', mazen: 'dumbbell' };
 const PROJ_LABEL = { cat: 'قطة', code: 'كود', rock: 'حجر' };
 
 const MOVE_AR = {
@@ -841,6 +842,7 @@ class Fighter {
     if (a.ult && this.id === 'ziad-mohamed') this.dragonCharge = (this.moveLen || 1.1) * 0.36;   // وقفة تنين: رجوع لورا
     if (a.ult && match) {
       if (this.id === 'fox') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.9, kind: 'truck' };   // العربية بعد الحركة، مش معاها
+      if (this.id === 'mazen') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.55, kind: 'treadmill' };   // المشاية بعد التحميل
       else match.startScene(this, this.id === 'ahmed' ? 'mirror' : null);
     }
     return true;
@@ -984,9 +986,10 @@ class Fighter {
           if (a.data.meteor) match.spawnMeteor(this);
           else if (a.data.proj === 'fox') match.spawnFox(this);
           else if (this.projType === 'rock') match.spawnRock(this);
+          else if (this.projType === 'dumbbell') match.spawnDumbbell(this);
           else if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
         }
-        const truckUlt = a.data.ult && this.id === 'fox';   // التميت بتاع فوكس ضرره من العربية بس
+        const truckUlt = a.data.ult && (this.id === 'fox' || this.id === 'mazen');   // فوكس: العربية، مازن: المشاية — الضرر منهم بس
         if (!a.data.projectile && !truckUlt && !a.hit && p >= a.data.win[0] && p <= a.data.win[1]) {
           const hb = this.attackBox(a.data);
           const hu = opp.hurtbox();
@@ -1132,12 +1135,12 @@ async function apkAvailable() {
 }
 
 /* شيتات إفكت الإصابة المرسومة (spark-light / heavy / ult / block / dust) */
-const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [], rock: [] };
+const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [], rock: [], dumbbell: [], treadmill: [] };
 async function loadFXSheets() {
   try {
     const res = await fetch('assets/fx/index.json?v=' + BUILD, { cache: 'no-cache' });
     const j = await res.json();
-    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind', 'rock': 'rock' };
+    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind', 'rock': 'rock', 'dumbbell': 'dumbbell', 'treadmill': 'treadmill' };
     for (const [slug, def] of Object.entries(j)) {
       const key = map[slug];
       if (!key) continue;
@@ -1733,6 +1736,27 @@ class Rock {
   }
 }
 
+// دمبل مازن: نفس فيزياء الصخرة بتاعة داكي، بس الرسمة عرضية و بتلف
+class Dumbbell extends Rock {
+  draw(ctx) {
+    const set = FXS.dumbbell;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    if (this.facing < 0) ctx.scale(-1, 1);
+    ctx.imageSmoothingEnabled = false;
+    if (set && set.length) {
+      const im = set[0];
+      const w = 116, h = w * (im.height / im.width);
+      ctx.rotate(this.spin * 0.8);
+      ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    } else {
+      ctx.fillStyle = '#6f6a63'; ctx.strokeStyle = '#1b1a22'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.rect(-40, -10, 80, 20); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 /* ---------- نيزك التميت بتاع داكي ---------- */
 class Meteor {
   constructor(owner, targetX) {
@@ -2047,6 +2071,7 @@ class Match {
   spawnFox(f) { this.cats.push(new FoxShot(f)); }
   spawnCode(f) { this.cats.push(new CodeShot(f)); }
   spawnRock(f) { this.cats.push(new Rock(f)); }
+  spawnDumbbell(f) { this.cats.push(new Dumbbell(f)); }
   spawnMeteor(f) {
     const opp = f === this.p1 ? this.p2 : this.p1;
     this.cats.push(new Meteor(f, clamp(opp.x, 90, VW - 90)));
@@ -2058,7 +2083,8 @@ class Match {
     if (!PROPS.ready || !kind) return;
     if (kind === 'truck' && !PROPS.truckRam.length) return;
     if (kind === 'mirror' && !PROPS.mirror.length) return;
-    this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: kind === 'truck' ? 1.15 : 1.9, hit: false });
+    if (kind === 'treadmill' && !(FXS.treadmill && FXS.treadmill.length)) return;
+    this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: kind === 'truck' ? 1.15 : (kind === 'treadmill' ? 1.25 : 1.9), hit: false });
   }
   updateScenes(dt) {
     for (const sc of this.scenes) {
@@ -2075,6 +2101,19 @@ class Match {
             this.shake = 22; this.shakeT = 0.3;
             spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 26, '255,160,60');
             spawnRing(o.x, o.y - o.bodyH * 0.5, '255,160,60', 12, 190, 0.4);
+          }
+        }
+      } else if (sc.kind === 'treadmill') {
+        if (!sc.hit && k >= 0.5) {
+          sc.hit = true;
+          const f = sc.owner, o = sc.target;
+          if (o && o.state !== 'ko') {
+            o.takeHit({ dmg: ATK.ultimate.dmg, hitstun: 0.75, knock: 470, launch: 380, meter: 0, ult: true }, f, false);
+            f.meter = clamp(f.meter + 8, 0, 100);
+            o.setCar(0.42); o.setDown(1.92);
+            this.shake = 22; this.shakeT = 0.3;
+            spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 26, '255,170,80');
+            spawnRing(o.x, o.y - o.bodyH * 0.5, '255,170,80', 12, 190, 0.4);
           }
         }
       } else if (sc.kind === 'mirror') {
@@ -2139,6 +2178,44 @@ class Match {
         ctx.globalAlpha = k > 0.9 ? clamp((1 - k) / 0.1, 0, 1) : 1;
         ctx.drawImage(im, -w / 2, -h, w, h);
         ctx.restore();
+      } else if (sc.kind === 'treadmill') {
+        const f = sc.owner, o = sc.target;
+        const set = FXS.treadmill;
+        if (!set || !set.length) continue;
+        const im = set[0];
+        const th = 300, tw = th * im.width / im.height;
+        const tx = o ? o.x : f.x + f.facing * 300;
+        const kHit = 0.5;
+        const xStart = f.x + f.facing * 120, xHit = tx - f.facing * 40, xEnd = tx + f.facing * 900;
+        const x = k <= kHit ? lerp(xStart, xHit, k / kHit) : lerp(xHit, xEnd, (k - kHit) / (1 - kHit));
+        if (!front) {
+          ctx.save();
+          ctx.globalAlpha = k > 0.9 ? clamp((1 - k) / 0.1, 0, 1) : 1;
+          ctx.translate(x, GROUND + 6);
+          ctx.scale(f.facing > 0 ? 1 : -1, 1);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(im, -tw / 2, -th, tw, th);
+          ctx.restore();
+        }
+        if (front && k < 0.66) {
+          // بالونة كلام: مازن بيقول جملته
+          const txt = 'التمرين خلص!';
+          const bx = f.x + f.facing * 6, by = f.y - f.bodyH - 30;
+          ctx.save();
+          ctx.font = 'bold 30px Cairo, Tahoma, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const pad = 18, bw = ctx.measureText(txt).width + pad * 2, bh = 54;
+          const bx0 = bx - bw / 2, by0 = by - bh;
+          ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = '#1b1a22'; ctx.lineWidth = 4;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(bx0, by0, bw, bh, 16); else ctx.rect(bx0, by0, bw, bh);
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(bx - 14, by0 + bh - 1); ctx.lineTo(bx + 2, by0 + bh + 22); ctx.lineTo(bx + 18, by0 + bh - 1); ctx.closePath();
+          ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill(); ctx.strokeStyle = '#1b1a22'; ctx.stroke();
+          ctx.fillStyle = '#141018';
+          ctx.fillText(txt, bx, by0 + bh / 2 + 2);
+          ctx.restore();
+        }
       } else if (sc.kind === 'mirror') {
         const o = sc.target, f = sc.owner;
         const im = k < 0.55 ? PROPS.mirror[0] : (PROPS.mirror[1] || PROPS.mirror[0]);

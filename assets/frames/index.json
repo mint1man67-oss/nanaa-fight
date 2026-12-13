@@ -7931,6 +7931,425 @@
      ]
     }
    }
+  },
+  "mazen": {
+   "name": "مازن",
+   "height": 762,
+   "canvas": [
+    655,
+    816
+   ],
+   "moves": {
+    "idle": {
+     "fps": 7,
+     "loop": true,
+     "frames": [
+      {
+       "file": "idle/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "idle/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "idle/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "idle/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "walk": {
+     "fps": 13,
+     "loop": true,
+     "frames": [
+      {
+       "file": "walk/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "walk/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "walk/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "walk/3.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "punch1": {
+     "fps": 14.3,
+     "loop": false,
+     "frames": [
+      {
+       "file": "punch1/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch1/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch1/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch1/3.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "punch2": {
+     "fps": 14.3,
+     "loop": false,
+     "frames": [
+      {
+       "file": "punch2/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch2/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch2/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch2/3.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "punch3": {
+     "fps": 9.5,
+     "loop": false,
+     "frames": [
+      {
+       "file": "punch3/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch3/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch3/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "punch3/3.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "jump": {
+     "fps": 12,
+     "loop": false,
+     "frames": [
+      {
+       "file": "jump/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "jump/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "jump/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "jump/3.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "special1": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "special1/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "special1/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "special1/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "special2": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "special2/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "special2/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "special2/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "ultimate": {
+     "fps": 3.4,
+     "loop": false,
+     "frames": [
+      {
+       "file": "ultimate/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "ultimate/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "ultimate/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "death": {
+     "fps": 10,
+     "loop": false,
+     "frames": [
+      {
+       "file": "death/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "down": {
+     "fps": 10,
+     "loop": false,
+     "frames": [
+      {
+       "file": "down/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "win": {
+     "fps": 10,
+     "loop": true,
+     "frames": [
+      {
+       "file": "win/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "hitcar": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "hitcar/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "hitcar/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "mobility": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "mobility/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "mirror-in": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "mirror-in/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "mirror-out": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "mirror-out/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "fatality": {
+     "fps": 10,
+     "loop": false,
+     "frames": [
+      {
+       "file": "idle/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "friend": {
+     "fps": 10,
+     "loop": false,
+     "frames": [
+      {
+       "file": "idle/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    }
+   }
   }
  }
 }
