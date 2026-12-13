@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v20';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v21';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -1866,7 +1866,8 @@ class Match {
       });
       netSend({ t: 'state', tick: ++NET.tick, p1: snap(this.p1), p2: snap(this.p2), fx: [], t: Date.now(), tm: Math.round(this.timer) });
     }
-    if (performance.now() - NET.lastHeard > NET_TIMEOUT_MS) netLost();
+    // مهلة قطع الاتصال بتتحسب بعد أول ضغطة فعلية من الضيف
+    if (NET.gotInput && performance.now() - NET.lastHeard > NET_TIMEOUT_MS) netLost();
   }
 
   /* ---------- جيست: بنرندر اللي وصله بس ---------- */
@@ -2202,7 +2203,7 @@ function netHostMessage(m) {
   } else if (m.t === 'input') {
     const k = m.k || {};
     NET.remote = { l: k.l ? 1 : 0, r: k.r ? 1 : 0, u: k.u ? 1 : 0, d: k.d ? 1 : 0, a: k.a ? 1 : 0, b: k.b ? 1 : 0, s1: k.s1 ? 1 : 0, s2: k.s2 ? 1 : 0 };
-    NET.lastHeard = performance.now();
+    NET.lastHeard = performance.now(); NET.gotInput = true;
     if (NET.status !== 'ready') { NET.status = 'ready'; netRefresh(); }
   }
 }
@@ -3031,10 +3032,11 @@ function loop(now) {
   if (match && UI.screen === 'fight' && (!document.body.classList.contains('portrait') || document.body.classList.contains('skiprot'))) {
     acc += dt;
     let guard = 0;
-    while (acc >= STEP && guard++ < 5) {
+    while (acc >= STEP && guard++ < 5 && match) {   // match ممكن تتشال في نص التحديث (قطع اتصال)
       match.update(STEP);
       acc -= STEP;
     }
+    if (!match) { acc = 0; requestAnimationFrame(loop); return; }
     if (!SETTINGS.shake) match.shake = 0;
     match.render(ctx);
     updateHUD();
@@ -3298,5 +3300,5 @@ function initMenu() {
 }
 
 window.__menu = { menuDrawChar, menuFrameSet, MENU };
-window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX, PROPS };
+window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX, PROPS, NET, netSend, netGuestInput, isNativeApp };
 boot();
