@@ -312,7 +312,7 @@ body.portrait #rotatehint{display:none}
 .mv-row.head{background:rgba(229,37,125,.25);color:#ffd166}
 
 /* طور التدريب */
-#trainhud{position:absolute;top:12%;inset-inline-start:1.4%;width:min(230px,42vw);padding:.6em .7em;border-radius:10px;
+#trainhud{position:absolute;top:21%;inset-inline-start:1.4%;width:min(230px,42vw);padding:.6em .7em;border-radius:10px;
   background:rgba(12,6,20,.82);border:2px solid #3a2154;color:#e9dcf7;font-weight:800;font-size:clamp(10px,1.15vw,13px);display:flex;flex-direction:column;gap:.3em}
 #trainhud.hidden{display:none}
 #trainhud .tr-row{display:flex;justify-content:space-between;gap:.6em}

@@ -813,12 +813,12 @@ function rectHit(a, b) {
 const FX = { parts: [], rings: [], floats: [], sprites: [] };
 
 /* شيتات إفكت الإصابة المرسومة (spark-light / heavy / ult / block / dust) */
-const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [] };
+const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [] };
 async function loadFXSheets() {
   try {
     const res = await fetch('assets/fx/index.json', { cache: 'force-cache' });
     const j = await res.json();
-    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris' };
+    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind' };
     for (const [slug, def] of Object.entries(j)) {
       const key = map[slug];
       if (!key) continue;
@@ -899,6 +899,7 @@ function drawFX(ctx) {
     ctx.beginPath(); ctx.arc(r.x, r.y, lerp(r.r0, r.r1, k), 0, 7); ctx.stroke();
   }
   ctx.textAlign = 'center';
+  ctx.direction = 'rtl';
   for (const f of FX.floats) {
     const a = clamp(f.life / f.max, 0, 1);
     ctx.globalAlpha = a;
@@ -1721,12 +1722,12 @@ class Match {
     if (!spawnHitFx(tier, cx, cy, size)) spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
     spawnSparks(cx, cy, attacker.facing, data.ult ? 10 : 5, data.ult ? '255,120,60' : '255,209,102');
     spawnRing(cx, cy, data.ult ? '255,140,60' : '255,209,102', 8, data.ult ? 190 : 100, data.ult ? 0.45 : 0.28);
-    if (attacker.id === 'ziad-mohamed' && data.ult) {   // وقفة تنين: موجة صدمة بينك/أحمر كبيرة
+    if (attacker.id === 'ziad-mohamed' && data.ult) {   // وقفة تنين: دوامة الريح الخضرا + موجة صدمة
+      spawnHitFx('ziadWind', cx, cy, 300);              // مرة واحدة لكل ضربة
       spawnRing(cx, cy, '255,70,150', 20, 320, 0.55);
-      spawnRing(cx, cy, '255,140,90', 10, 210, 0.4);
       spawnSparks(cx, cy, attacker.facing, 22, '255,90,160');
       this.shake = 30; this.shakeT = 0.36;
-      spawnFloat(cx, cy - 40, 'وقفة تنين!', '#ff5fa8');
+      this.announce('وقفة تنين!', 0.85);   // نص HTML عشان العربي يبان مظبوط
     }
     SFX.play(data.ult ? 'ultimate' : 'hit');
     if (data.ult || data.heavy) SFX.play('voice-' + attacker.id + '-hit', { gain: 0.7 });   // صوت الشخصية مع الضربة التقيلة بس
@@ -1743,7 +1744,7 @@ class Match {
     this.shakeT = 0.14;
     const bx = target.x + attacker.facing * 30, by = target.y - target.bodyH * 0.6;
     if (!spawnHitFx('sparkBlock', bx, by, 150)) spawnSparks(bx, by, attacker.facing, 7, '150,210,255');
-    spawnFloat(target.x, target.y - target.bodyH - 10, 'دفاع', '#9fd8ff');
+    // (مفيش نص عربي على الكانفس — شرارات البلوك الزرقا كفاية)
   }
 
   endRound(winner) {
@@ -2560,6 +2561,7 @@ async function boot() {
   MUSIC.init();
   SFX.boot();
 
+  try { await Promise.all([document.fonts.load('900 40px Cairo'), document.fonts.load('800 20px Cairo'), document.fonts.load('600 16px Cairo'), document.fonts.load('400 20px Lalezar')]); } catch (e) { }
   await SFX.loadManifest();
 
   const fill = $('#loadfill'), txt = $('#loadtxt');

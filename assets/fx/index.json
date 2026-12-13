@@ -66,5 +66,18 @@
    "faris/2.webp",
    "faris/3.webp"
   ]
+ },
+ "ziadwind": {
+  "canvas": 256,
+  "anchor": "centre",
+  "fps": 10,
+  "frames": [
+   "ziad-wind/0.webp",
+   "ziad-wind/1.webp",
+   "ziad-wind/2.webp",
+   "ziad-wind/3.webp",
+   "ziad-wind/4.webp",
+   "ziad-wind/5.webp"
+  ]
  }
 }
