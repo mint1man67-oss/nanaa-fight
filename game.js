@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v30';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v31';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -80,6 +80,16 @@ const SFX = {
         this.preload(name, val);
       }
     }
+    // بعد شوية: أي صوت محجوز و ملفه مش موجود يرجع للنغمة المصنوعة
+    setTimeout(() => {
+      this._preloadDone = true;
+      if (this.pending && this.pending.length) {
+        const rest = this.pending.filter(p => !this.buffers[p.key] && !this.buffers[p.name]);
+        this.pending = this.pending.filter(p => this.buffers[p.key] || this.buffers[p.name]);
+        this.pending.forEach(p => this.startBuffer(this.buffers[p.key] || this.buffers[p.name], p.opt));
+        this.pending = [];
+      }
+    }, 2500);
   },
 
   async preload(name, url) {
@@ -90,10 +100,36 @@ const SFX = {
       const raw = await r.arrayBuffer();
       this.buffers[name] = await this.ctx.decodeAudioData(raw);
       this.loadedCount = (this.loadedCount || 0) + 1;
+      this.flushPending(name);
     } catch (e) {
       this.failedCount = (this.failedCount || 0) + 1;
       console.warn('[sfx] failed', url, e && e.message);
     }
+  },
+
+  startBuffer(buf, opt = {}) {
+    const ctx = this.boot();
+    if (!ctx || !buf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = opt.gain ?? 0.9;
+    if (opt.rate) src.playbackRate.value = opt.rate;
+    src.connect(g).connect(this.master);
+    src.start();
+  },
+
+  // الأصوات المحجوزة اللي وصلت دلوقتي
+  flushPending(key) {
+    if (!this.pending || !this.pending.length) return;
+    const now = performance.now();
+    const keep = [];
+    for (const p of this.pending) {
+      if (p.key === key || p.name === key) {
+        if (now - p.at < 4000) { this.startBuffer(this.buffers[key], p.opt); continue; }
+      } else if (now - p.at < 4000) keep.push(p);
+    }
+    this.pending = keep;
   },
 
   setVolume(v) {
@@ -114,18 +150,17 @@ const SFX = {
     const set = this.sets[name];
     const key = (set && set.length) ? set[Math.floor(Math.random() * set.length)] : name;
     const buf = this.buffers[key] || this.buffers[name];
-    if (buf) {
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const g = ctx.createGain();
-      g.gain.value = opt.gain ?? 0.9;
-      if (opt.rate) src.playbackRate.value = opt.rate;
-      src.connect(g).connect(this.master);
-      src.start();
-      return;
-    }
-    if (name.slice(0, 6) === 'voice-') {   // صوت شخصية لسه مااتسجلش: نغمة مصنوعة بس أهدى
-      this.synth(name, Object.assign({}, opt, { gain: (opt.gain ?? 0.9) * 0.45 }));
+    if (buf) { this.startBuffer(buf, opt); return; }
+    // صوت شخصية لسه بيتحمّل: بنحجزه و نشغله أول ما يوصل (بدل ما يضيع)
+    if (name.slice(0, 6) === 'voice-') {
+      this.pending = this.pending || [];
+      this.pending.push({ key, name, opt, at: performance.now() });
+      if (this.pending.length > 12) this.pending.shift();
+      // لو لسه بيحمّل، بنستنى. لو خلص تحميل و مفيش ملف، نغمة أهدى.
+      if (this._preloadDone) {
+        this.pending.pop();
+        this.synth(name, Object.assign({}, opt, { gain: (opt.gain ?? 0.9) * 0.45 }));
+      }
       return;
     }
     this.synth(name, opt);
@@ -220,6 +255,31 @@ const MUSIC = {
     if (on) { const p = a.play(); if (p && p.catch) p.catch(() => { }); fade(a, this.volume, 0.4); }
     else fade(a, 0, 0.3);
   },
+  startBuffer(buf, opt = {}) {
+    const ctx = this.boot();
+    if (!ctx || !buf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = opt.gain ?? 0.9;
+    if (opt.rate) src.playbackRate.value = opt.rate;
+    src.connect(g).connect(this.master);
+    src.start();
+  },
+
+  // الأصوات المحجوزة اللي وصلت دلوقتي
+  flushPending(key) {
+    if (!this.pending || !this.pending.length) return;
+    const now = performance.now();
+    const keep = [];
+    for (const p of this.pending) {
+      if (p.key === key || p.name === key) {
+        if (now - p.at < 4000) { this.startBuffer(this.buffers[key], p.opt); continue; }
+      } else if (now - p.at < 4000) keep.push(p);
+    }
+    this.pending = keep;
+  },
+
   setVolume(v) {
     this.volume = v;
     const a = this.cur && this.tracks[this.cur];
@@ -1554,8 +1614,9 @@ class Match {
     SFX.play('round');
     // جملة بداية الجولة بصوت اللاعب (تتقال مرة واحدة في الماتش)
     if (first) {
-      SFX.play('voice-' + this.p1.id + '-intro', { gain: 0.55 });
-      setTimeout(() => SFX.play('voice-' + this.p2.id + '-intro', { gain: 0.55 }), 700);
+      // التعريف بالنفس: بنستنى شوية لو الصوت لسه بيفتح (الطابور بيشغله أول ما يوصل)
+      setTimeout(() => SFX.play('voice-' + this.p1.id + '-intro', { gain: 0.55 }), 250);
+      setTimeout(() => SFX.play('voice-' + this.p2.id + '-intro', { gain: 0.55 }), 1500);
     }
     MUSIC.play('fight');
   }
