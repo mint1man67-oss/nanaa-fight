@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v10';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v13';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -216,12 +216,67 @@ function fade(audio, to, sec) {
    2) تحميل الأصول
    ========================================================================== */
 
+
+/* ---------- تحميل صور آمن: fetch → bitmap بمهلة، و لو فشلت بديل بدل ما اللعبة تعلّق ---------- */
+const IMG_TIMEOUT_MS = 5000;
+const IMG_FAILED = [];
+function imgFallback(name) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#c01262'; x.fillRect(0, 0, 64, 64);
+  x.strokeStyle = '#2a0b1c'; x.lineWidth = 6; x.strokeRect(3, 3, 58, 58);
+  x.fillStyle = '#fff'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('?', 32, 34);
+  c.__fallbackFor = name;
+  return c;
+}
+let IMG_INFLIGHT = 0;
+const IMG_QUEUE = [];
+function imgSlot(fn) {
+  const run = () => { IMG_INFLIGHT++; Promise.resolve().then(fn).finally(() => { IMG_INFLIGHT--; const nx = IMG_QUEUE.shift(); if (nx) nx(); }); };
+  if (IMG_INFLIGHT < 8) run(); else IMG_QUEUE.push(run);
+}
+function loadImage(src, opts) {
+  const opt = opts || {};
+  return new Promise(resolve => {
+   let settled = false;
+   const done = v => { if (!settled) { settled = true; resolve(v); } };
+   imgSlot(() => {
+    const timer = setTimeout(() => {
+      IMG_FAILED.push(src);
+      console.warn('[img] timeout:', src);
+      done(opt.fallback === false ? null : imgFallback(src));
+    }, opt.timeout || IMG_TIMEOUT_MS);
+    const finish = v => { clearTimeout(timer); done(v); };
+    fetch(src, { cache: 'force-cache' })
+      .then(r => (r && r.ok) ? r.blob() : Promise.reject(new Error('http ' + (r && r.status))))
+      .then(blob => (typeof createImageBitmap === 'function') ? createImageBitmap(blob) : blobToImg(blob))
+      .then(img => finish(img))
+      .catch(err => {
+        IMG_FAILED.push(src);
+        console.warn('[img] failed:', src, err && err.message);
+        finish(opt.fallback === false ? null : imgFallback(src));
+      });
+   });
+  });
+}
+function blobToImg(blob) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob);
+    const im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode')); };
+    im.src = url;
+  });
+}
+
 const ASSETS = { roster: null, reg: null, cats: null, chars: {}, stages: [], stageImgs: {}, frames: {}, framesAnchor: [128, 252] };
 
 // أصول أكواد التميت ليفو (مطر/غرق/شعاع) — كانت من الفنان، كانفس موحّد لكل أصل
 const CODE_ART = { stream: [], drown: [], rain: [], ready: false };
 async function loadCodeArt() {
-  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  const load = src => loadImage(src, { fallback: false });
   const pack = async (name, count) => {
     const out = [];
     for (let i = 0; i < count; i++) out.push(await load(`assets/fx/${name}-${i}.webp`));
@@ -239,7 +294,7 @@ const PROPSET = { ready: false };
 async function loadPropSet() {
   try {
     const j = await (await fetch('assets/props/index.json?v=' + BUILD, { cache: 'no-cache' })).json();
-    const load = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/props/' + src; });
+    const load = src => loadImage('assets/props/' + src, { fallback: false });
     for (const [kind, states] of Object.entries(j)) {
       PROPSET[kind] = {};
       for (const [st, frames] of Object.entries(states)) {
@@ -251,7 +306,7 @@ async function loadPropSet() {
   } catch (e) { PROPSET.ready = false; }
 }
 async function loadProps() {
-  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  const load = src => loadImage(src, { fallback: false });
   try {
     const r = await fetch('assets/fx/props.json?v=' + BUILD, { cache: 'no-cache' });
     if (!r.ok) return;
@@ -275,29 +330,19 @@ async function loadAssets(onProgress) {
   const ids = Object.keys(roster);
   let done = 0;
   const total = ids.length + 1;
-  await Promise.all(ids.map(id => new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => { ASSETS.chars[id] = img; done++; onProgress(done / total); res(); };
-    img.onerror = rej;
-    img.src = roster[id].atlas;
-  })));
-  const catImg = new Image();
-  await new Promise((res, rej) => { catImg.onload = res; catImg.onerror = rej; catImg.src = (window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp'; });
+  await Promise.all(ids.map(async id => {
+    const img = await loadImage(roster[id].atlas);      // عمرها ما بترفض: بديل و نكمل
+    ASSETS.chars[id] = img;
+    done++; onProgress(done / total);
+  }));
+  const catImg = await loadImage((window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp');
   ASSETS.cats.img = catImg;
   // خلفيات المراحل: تتحمل من assets/stages.json (أو من الحزمة المضمّنة)
-  await Promise.all(ASSETS.stages.map(st => new Promise(res => {
-    const im = new Image();
-    im.onload = () => { ASSETS.stageImgs[st.id] = im; res(); };
-    im.onerror = res;
-    im.src = st.image;
-  })));
-  // فريمات مستقلة (اختياري): assets/frames/index.json + صور لكل فريم.
-  // لو المجلد لسه مش موجود أو أي صورة فشلت، اللعبة تفضل شغالة على الأطلس عادي.
-  await loadFrameSets();
-  await loadCodeArt();
-  await loadProps();
-  await loadFXSheets();
-  await loadPropSet();
+  await Promise.all(ASSETS.stages.map(async st => {
+    const im = await loadImage(st.image);
+    if (im) ASSETS.stageImgs[st.id] = im;
+  }));
+  // (الباقي بيتحمّل في الخلفية — مفيش حاجة اختيارية توقف اللعبة)
   onProgress(1);
 }
 
@@ -857,9 +902,7 @@ async function loadFXSheets() {
     for (const [slug, def] of Object.entries(j)) {
       const key = map[slug];
       if (!key) continue;
-      const imgs = await Promise.all(def.frames.map(src => new Promise(r => {
-        const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/fx/' + src;
-      })));
+      const imgs = await Promise.all(def.frames.map(src => loadImage('assets/fx/' + src, { fallback: false })));
       const loaded = imgs.filter(Boolean);
       // مفيش رسم غير لما كل فريمات المؤثر تتحمّل — مجموعة ناقصة بتطلع مربعات ملهاش معنى
       FXS[key] = loaded.length === def.frames.length ? loaded : [];
@@ -986,12 +1029,7 @@ async function loadFrameSets() {
   const base = idx.base || 'assets/frames/';
   const anchor = idx.anchor || [128, 252];
   ASSETS.framesAnchor = anchor;
-  const loadImg = (src) => new Promise(res => {
-    const im = new Image();
-    im.onload = () => res(im);
-    im.onerror = () => res(null);
-    im.src = src;
-  });
+  const loadImg = (src) => loadImage(src, { fallback: false });
   const jobs = [];
   ASSETS.framesOnly = ASSETS.framesOnly || {};
   for (const [cid, ch] of Object.entries(idx.characters)) {
@@ -2143,8 +2181,14 @@ function netClientCount() {
 function netHostMessage(m) {
   if (NET.role !== 'host') return;
   if (m.t === 'join') {
+    if (m.v && m.v !== BUILD) {          // نسختين مختلفتين: نرفض بدل ما اللعبة تفصل
+      NET.status = 'error'; NET.err = 'النسخة مختلفة، نزّلوا نفس النسخة';
+      netSend({ t: 'reject', reason: 'version', v: BUILD });
+      netRefresh();
+      return;
+    }
     NET.clients = 2; NET.status = 'connected'; NET.lastHeard = performance.now();
-    netSend({ t: 'welcome', slot: 2 });
+    netSend({ t: 'welcome', slot: 2, v: BUILD });
     netRefresh();
     if (!match) netHostBegin();
   } else if (m.t === 'input') {
@@ -2169,7 +2213,7 @@ function netHostBegin() {
 function netGuestConnect(url) {
   NET.role = 'guest'; NET.slot = 2; NET.status = 'connecting'; NET.err = '';
   const target = url || ('ws://' + location.host + '/ws');
-  const ok = netOpenWs(target, () => { netSend({ t: 'join' }); }, () => { netLost(); });
+  const ok = netOpenWs(target, () => { netSend({ t: 'join', v: BUILD }); }, () => { netLost(); });
   if (!ok) { netLost(); return; }
   if (NET.ws) {
     NET.ws.addEventListener('message', ev => { const d = netParse(ev.data); if (d && d.t) netGuestMessage(d); });
@@ -2189,6 +2233,12 @@ function netGuestMessage(m) {
     NET.next = { at: performance.now(), p1: m.p1, p2: m.p2, fx: m.fx || [], tm: m.tm };
   } else if (m.t === 'end') {
     if (match) match.netShowEnd(m.winner);
+  } else if (m.t === 'reject') {
+    NET.status = 'error';
+    NET.err = m.reason === 'version' ? 'النسخة مختلفة، نزّلوا نفس النسخة' : 'الهوست رفض الاتصال';
+    if (NET.ws) { try { NET.ws.close(); } catch (e) { } }
+    showScreen('net');
+    netRefresh();
   }
 }
 
@@ -2220,13 +2270,67 @@ function netRefresh() {
     try { qrEl.src = NET.bridge.qr(url); qrEl.dataset.url = url; } catch (e) { }
   }
   const ready = info.ready !== false && !!url;
-  const label = NET.status === 'error' ? 'الاتصال قطع — ارجع و ابدأ من جديد'
+  const label = NET.status === 'error' ? (NET.err || 'الاتصال قطع — ارجع و ابدأ من جديد')
     : NET.status === 'ready' ? 'جاهز — يلا نلعب'
       : NET.status === 'connected' ? 'اتوصل — بجهّز الماتش'
         : NET.status === 'waiting' ? (ready ? 'مستني حد يفتح اللينك' : 'بجهّز الشبكة…')
           : 'بجهّز الشبكة…';
   st.textContent = label;
   if (ct) ct.textContent = String(Math.max(1, NET.clients));
+}
+
+function netOpenScreen() {
+  NET.role = null; NET.status = 'idle'; NET.clients = 1; NET.info = null; NET.err = '';
+  const nativeBox = $('#netNative'), guestBox = $('#netGuestBox'), pickBox = $('#netPick'), wait = $('#netWait');
+  const bridge = netBridge();
+  const inApp = isNativeApp() || !!bridge;
+  if (nativeBox) nativeBox.classList.toggle('hidden', inApp);
+  if (guestBox) guestBox.classList.add('hidden');
+  if (pickBox) pickBox.classList.toggle('hidden', !inApp);
+  if (wait) wait.classList.add('hidden');
+  const sub = $('#netSub');
+  if (sub) sub.textContent = inApp
+    ? 'جهازين على نفس الشبكة — كل واحد يشوف شاشته'
+    : 'على المتصفح مفيش شبكة — نزّل التطبيق و العب مع صاحبك على الهوت سبوت';
+  if (!inApp) {
+    // زر التحميل يظهر لو فيه نسخة منشورة فعلاً
+    const a = $('#netApk');
+    if (a) { a.style.display = 'none'; apkAvailable().then(ok => { a.style.display = ok ? 'inline-flex' : 'none'; }); }
+    showScreen('net');
+    return;
+  }
+  let role = 'host';
+  if (bridge && typeof bridge.info === 'function') {
+    try { NET.info = bridge.info() || null; role = (NET.info && NET.info.role) || 'host'; } catch (e) { }
+  }
+  if (role === 'guest') {
+    if (guestBox) guestBox.classList.remove('hidden');
+    if (pickBox) pickBox.classList.add('hidden');
+  } else {
+    renderNetPick();
+  }
+  showScreen('net');
+  netRefresh();
+}
+
+function netGuestConnect(addr) {
+  NET.role = 'guest'; NET.slot = 2; NET.status = 'connecting'; NET.err = '';
+  NET.bridge = netBridge();
+  let target = String(addr || '').trim();
+  if (!target) { NET.err = 'اكتب عنوان الهوست الأول'; netRefresh(); return; }
+  if (!/^[a-z]+:\/\//i.test(target)) target = 'ws://' + target + '/ws';
+  target = target.replace(/^http/i, 'ws');
+  if (!/\/ws$/.test(target)) target = target.replace(/\/$/, '') + '/ws';
+  if (NET.bridge) {
+    if (typeof NET.bridge.onMessage === 'function') {
+      NET.bridge.onMessage(m => { const d = netParse(m && m.data); if (d && d.t) netGuestMessage(d); });
+    }
+    try { NET.bridge.connect(target); } catch (e) { netLost(); }
+    return;
+  }
+  const ok = netOpenWs(target, () => { netSend({ t: 'join', v: BUILD }); }, () => { netLost(); });
+  if (!ok) { netLost(); return; }
+  if (NET.ws) NET.ws.addEventListener('message', ev => { const d = netParse(ev.data); if (d && d.t) netGuestMessage(d); });
 }
 
 function renderNetPick() {
@@ -2654,6 +2758,23 @@ function bindTouch() {
 }
 
 /* ---------- بدء المباراة ---------- */
+// تحميل الباقي في الخلفية: فريمات الحركات و المؤثرات و المشاهد.
+// اللعبة شغالة قبل ما يخلص، و أي ملف بيفشل بيتخطّى.
+let REST_PROMISE = null;
+function loadRestAssets() {
+  if (REST_PROMISE) return REST_PROMISE;
+  REST_PROMISE = (async () => {
+    const step = async (fn, name) => { try { await fn(); } catch (e) { console.warn('[load] ' + name + ':', e && e.message); } };
+    await step(loadFrameSets, 'frames');
+    await step(loadCodeArt, 'codeArt');
+    await step(loadProps, 'props');
+    await step(loadFXSheets, 'fx');
+    await step(loadPropSet, 'propSet');
+    ASSETS.restReady = true;
+  })();
+  return REST_PROMISE;
+}
+
 function attachFrames(f) {
   if (!f) return;
   const set = ASSETS.frames && ASSETS.frames[f.id];
@@ -2910,6 +3031,7 @@ async function boot() {
   buildFinisherList();
   buildMoveTable();
   showScreen('menu');
+  setTimeout(() => loadRestAssets(), 60);   // الباقي في الخلفية، مبيوقفش اللعب
   requestAnimationFrame(loop);
 
   // الموسيقى بتبدأ بأول لمسة
@@ -2936,12 +3058,13 @@ async function boot() {
       apkAvailable().then(ok => apk.classList.toggle('show', ok));
     }
   }
-  $('#btn-net').addEventListener('click', () => {
+  $('#btn-net').addEventListener('click', () => { SFX.play('confirm'); netOpenScreen(); });
+  $('#netConnect').addEventListener('click', () => {
     SFX.play('confirm');
-    NET.role = null; NET.status = 'idle'; NET.clients = 1; NET.info = null;
-    renderNetPick();
-    showScreen('net');
-    netRefresh();
+    const v = ($('#netIp') && $('#netIp').value || '').trim();
+    netGuestConnect(v);
+    const st = $('#netStatus');
+    if (st && NET.err) st.textContent = NET.err;
   });
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
   $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });

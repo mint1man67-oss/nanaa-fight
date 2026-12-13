@@ -119,7 +119,7 @@
           <button class="btn big px primary" id="btn-play">العب</button>
           <button class="btn px" id="btn-settings">إعدادات</button>
           <button class="btn px" id="btn-help">مساعدة</button>
-          <button class="btn px" id="btn-net">لعب على الهوت سبوت</button>
+          <button class="btn px" id="btn-net">لعب عبر الهوت سبوت</button>
           <a class="btn px apk" id="btn-apk" href="https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk" target="_blank" rel="noopener">نزّل اللعبة APK</a>
         </nav>
         <div class="menu-foot">اضغط على أي حاجة عشان تبدأ</div>
@@ -130,8 +130,18 @@
     <!-- HOTSPOT / NETPLAY -->
     <section id="scr-net" class="screen">
       <div class="net-wrap">
-        <div class="net-title">لعب على الهوت سبوت</div>
-        <div class="net-sub" id="netSub">اختار شخصيتك، و صاحبك يفتح اللينك على موبايله</div>
+        <div class="net-title">لعب عبر الهوت سبوت</div>
+        <div class="net-sub" id="netSub">جهازين على نفس الشبكة — كل واحد يشوف شاشته</div>
+
+        <div class="net-panel hidden" id="netNative">
+          <div class="net-note">اللعب عبر الهوت سبوت محتاج تطبيق الأندرويد، لأن التطبيق هو اللي بيفتح الشبكة و يستقبل صاحبك.</div>
+          <a class="btn px" id="netApk" href="https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk" target="_blank" rel="noopener">نزّل تطبيق الأندرويد</a>
+        </div>
+
+        <div class="net-panel hidden" id="netGuestBox">
+          <div class="net-row"><span>عنوان الهوست</span><input id="netIp" inputmode="numeric" placeholder="192.168.43.1:8080" /></div>
+          <button class="btn px" id="netConnect">اتصل</button>
+        </div>
 
         <div class="net-pick" id="netPick"></div>
 
