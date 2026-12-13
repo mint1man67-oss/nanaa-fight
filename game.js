@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v14';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v20';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -262,9 +262,10 @@ function loadImage(src, opts) {
       done(opt.fallback === false ? null : imgFallback(src));
     }, limit);
     const finish = v => { clearTimeout(timer); done(v); };
+    // بنجيب البايتات الأول (fetch) و بعدين نفكّها من blob محلي — كده onload مضمون يشتغل
     fetch(src, { cache: 'force-cache' })
       .then(r => (r && r.ok) ? r.blob() : Promise.reject(new Error('http ' + (r && r.status))))
-      .then(blob => (typeof createImageBitmap === 'function') ? createImageBitmap(blob) : blobToImg(blob))
+      .then(blob => blobToImg(blob))
       .then(img => finish(img))
       .catch(err => {
         IMG_FAILED.push(src);
@@ -878,14 +879,15 @@ function rectHit(a, b) {
 
 const FX = { parts: [], rings: [], floats: [], sprites: [] };
 
-// هل احنا شغالين جوه تطبيق الأندرويد؟ (مكان واحد يستخدمه كل حاجة)
+// هل احنا شغالين جوه تطبيق الأندرويد؟ (WebView بتاعنا، مش Capacitor)
+// التطبيق بيحط العلامة دي في shim قبل أي سكربت، و بيحط NanaaApp/<version> في الـUser-Agent.
 function isNativeApp() {
   try {
-    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return true;
+    if (window.__NANAA_APP__ && window.__NANAA_APP__.native) return true;
+    if (/NanaaApp\//.test(navigator.userAgent || '')) return true;
+    if (window.__NANAA_APK__) return true;   // اسم قديم، بنقبله للاحتياط
   } catch (e) { }
-  if (location.protocol === 'capacitor:' || location.protocol === 'file:') return true;
-  if (location.hostname === 'localhost' && !!window.Capacitor) return true;
-  return !!window.__NANAA_APK__;
+  return false;
 }
 
 // هل فيه نسخة APK منشورة فعلاً؟ الفحص مرة واحدة عند فتح القايمة.
@@ -2166,20 +2168,14 @@ function netOpenWs(url, onOpen, onClose) {
 /* ---------- الهوست ---------- */
 function netHostStart(charId) {
   NET.role = 'host'; NET.slot = 1; NET.hostChar = charId; NET.guestChar = null;
+  if (NET.bridge && typeof NET.bridge.setRole === 'function' && !NET.roleChosen) {
+    try { NET.info = NET.bridge.setRole('host') || NET.info; } catch (e) { }
+  }
   NET.status = 'waiting'; NET.clients = 1; NET.err = '';
   NET.bridge = netBridge();
   if (NET.bridge) {
     try { NET.info = NET.bridge.info ? NET.bridge.info() : null; } catch (e) { NET.info = null; }
-    if (typeof NET.bridge.onMessage === 'function') {
-      NET.bridge.onMessage(m => { const d = netParse(m && m.data); if (d && d.t) netHostMessage(d); });
-    }
-    if (typeof NET.bridge.onClient === 'function') {
-      NET.bridge.onClient(m => {
-        const ev = (m && m.event) || '';
-        if (ev === 'connect' || ev === 'open' || ev === 'join') { NET.clients = Math.max(2, netClientCount()); netRefresh(); }
-        else if (ev === 'close' || ev === 'disconnect' || ev === 'leave') { netLost(); }
-      });
-    }
+    netBindBridge();
   } else {
     // مفيش bridge (اختبار في المتصفح): بنفتح WebSocket على سيرفر الهوست
     const relay = new URLSearchParams(location.search).get('netrelay') || ('ws://' + location.host + '/ws');
@@ -2276,72 +2272,149 @@ function netRefresh() {
   if (!st) return;
   if (wait) wait.classList.toggle('hidden', NET.role !== 'host' || NET.status === 'idle');
   const info = NET.info || {};
-  const url = info.url || '';
-  if (urlEl) urlEl.textContent = url || (NET.role === 'host' ? '—' : '');
-  if (qrEl && url && !qrEl.dataset.url && NET.bridge && NET.bridge.qr) {
-    try { qrEl.src = NET.bridge.qr(url); qrEl.dataset.url = url; } catch (e) { }
+  const addr = info.ip ? (info.ip + (info.port ? ':' + info.port : '')) : '';
+  const url = addr || info.url || '';
+  const ready = info.ready === true && !!url;
+  if (urlEl) urlEl.textContent = ready ? url : (NET.role === 'host' ? '—' : '');
+  if (qrEl && ready && addr && !qrEl.dataset.url && NET.bridge && NET.bridge.qr) {
+    try { qrEl.src = NET.bridge.qr(addr); qrEl.dataset.url = addr; } catch (e) { }
   }
-  const ready = info.ready !== false && !!url;
   const label = NET.status === 'error' ? (NET.err || 'الاتصال قطع — ارجع و ابدأ من جديد')
     : NET.status === 'ready' ? 'جاهز — يلا نلعب'
       : NET.status === 'connected' ? 'اتوصل — بجهّز الماتش'
         : NET.status === 'waiting' ? (ready ? 'مستني حد يفتح اللينك' : 'بجهّز الشبكة…')
+          : NET.status === 'connecting' ? 'بتصل…'
           : 'بجهّز الشبكة…';
   st.textContent = label;
   if (ct) ct.textContent = String(Math.max(1, NET.clients));
 }
 
 function netOpenScreen() {
-  NET.role = null; NET.status = 'idle'; NET.clients = 1; NET.info = null; NET.err = '';
-  const nativeBox = $('#netNative'), guestBox = $('#netGuestBox'), pickBox = $('#netPick'), wait = $('#netWait');
+  NET.role = null; NET.status = 'idle'; NET.clients = 1; NET.info = null; NET.err = ''; NET.roleChosen = false;
+  if (NET.readyTimer) { clearInterval(NET.readyTimer); NET.readyTimer = null; }
+  const nativeBox = $('#netNative'), guestBox = $('#netGuestBox'), pickBox = $('#netPick'), wait = $('#netWait'), roleBox = $('#netRole');
   const bridge = netBridge();
+  NET.bridge = bridge;
+  if (bridge) netBindBridge();
   const inApp = isNativeApp() || !!bridge;
   if (nativeBox) nativeBox.classList.toggle('hidden', inApp);
   if (guestBox) guestBox.classList.add('hidden');
-  if (pickBox) pickBox.classList.toggle('hidden', !inApp);
+  if (pickBox) pickBox.classList.add('hidden');
   if (wait) wait.classList.add('hidden');
+  if (roleBox) roleBox.classList.toggle('hidden', !inApp);
   const sub = $('#netSub');
   if (sub) sub.textContent = inApp
     ? 'جهازين على نفس الشبكة — كل واحد يشوف شاشته'
     : 'على المتصفح مفيش شبكة — نزّل التطبيق و العب مع صاحبك على الهوت سبوت';
   if (!inApp) {
-    // زر التحميل يظهر لو فيه نسخة منشورة فعلاً
     const a = $('#netApk');
     if (a) { a.style.display = 'none'; apkAvailable().then(ok => { a.style.display = ok ? 'inline-flex' : 'none'; }); }
     showScreen('net');
     return;
   }
-  let role = 'host';
-  if (bridge && typeof bridge.info === 'function') {
-    try { NET.info = bridge.info() || null; role = (NET.info && NET.info.role) || 'host'; } catch (e) { }
-  }
-  if (role === 'guest') {
-    if (guestBox) guestBox.classList.remove('hidden');
-    if (pickBox) pickBox.classList.add('hidden');
-  } else {
-    renderNetPick();
-  }
   showScreen('net');
   netRefresh();
+}
+
+// ربط الـbridge مرة واحدة: الرسايل و العملاء
+function netBindBridge() {
+  const b = netBridge();
+  NET.bridge = b;
+  if (!b || NET.bound) return;
+  NET.bound = true;
+  if (typeof b.onMessage === 'function') {
+    b.onMessage(m => {
+      const d = netParse(m && m.data);
+      if (!d || !d.t) return;
+      if (NET.role === 'host' || NET.pendingRole === 'host') netHostMessage(d);
+      else netGuestMessage(d);
+    });
+  }
+  if (typeof b.onClient === 'function') {
+    b.onClient(m => {
+      const ev = (m && m.event) || '';
+      if (ev === 'connect' || ev === 'open' || ev === 'join') { NET.clients = Math.max(2, netClientCount()); netRefresh(); }
+      else if (ev === 'reject') {
+        NET.status = 'error';
+        NET.err = (m && m.message) || 'الهوست رفض الاتصال';
+        const gs = $('#netGuestStatus');
+        if (gs && $('#netGuestBox') && !$('#netGuestBox').classList.contains('hidden')) gs.textContent = NET.err;
+        netRefresh();
+      } else if (ev === 'close' || ev === 'disconnect' || ev === 'leave') netLost();
+    });
+  }
+}
+
+// الدور: بنقول للتطبيق هو مين قبل أي قراءة لـinfo()
+function netChooseRole(role) {
+  NET.pendingRole = role;
+  NET.roleChosen = true;
+  NET.err = ''; NET.status = role === 'host' ? 'waiting' : 'connecting';
+  const bridge = netBridge();
+  NET.bridge = bridge;
+  netBindBridge();
+  if (bridge && typeof bridge.setRole === 'function') {
+    try { NET.info = bridge.setRole(role) || null; } catch (e) { NET.info = null; }
+  }
+  if (!NET.info && bridge && typeof bridge.info === 'function') {
+    try { NET.info = bridge.info(); } catch (e) { }
+  }
+  const roleBox = $('#netRole'), guestBox = $('#netGuestBox'), pickBox = $('#netPick');
+  if (roleBox) roleBox.classList.add('hidden');
+  if (role === 'host') {
+    if (guestBox) guestBox.classList.add('hidden');
+    if (pickBox) pickBox.classList.remove('hidden');
+    renderNetPick();
+    netPollReady();
+  } else {
+    if (pickBox) pickBox.classList.add('hidden');
+    if (guestBox) guestBox.classList.remove('hidden');
+    const st = $('#netGuestStatus'); if (st) st.textContent = 'اكتب عنوان الهوست و اضغط اتصل';
+    // جوه التطبيق: الاتصال بيتم بالـbridge. في المتصفح (اختبار): WebSocket مباشر.
+    if (!bridge) { const ip = $('#netIp'); if (ip) ip.value = new URLSearchParams(location.search).get('netguest') || ''; }
+  }
+  netRefresh();
+}
+
+// الهوست: بنستنى info().ready تبقى true قبل ما نعرض لينك
+function netPollReady() {
+  if (NET.readyTimer) { clearInterval(NET.readyTimer); NET.readyTimer = null; }
+  const tick = () => {
+    if (NET.bridge && typeof NET.bridge.info === 'function') {
+      try { NET.info = NET.bridge.info() || NET.info; } catch (e) { }
+    }
+    netRefresh();
+    if (NET.info && NET.info.ready === true) { clearInterval(NET.readyTimer); NET.readyTimer = null; }
+  };
+  tick();
+  NET.readyTimer = setInterval(tick, 700);
 }
 
 function netGuestConnect(addr) {
   NET.role = 'guest'; NET.slot = 2; NET.status = 'connecting'; NET.err = '';
   NET.bridge = netBridge();
+  const status = txt => { const el = $('#netGuestStatus'); if (el) el.textContent = txt; };
   let target = String(addr || '').trim();
-  if (!target) { NET.err = 'اكتب عنوان الهوست الأول'; netRefresh(); return; }
+  if (!target) { status('اكتب عنوان الهوست الأول'); return; }
+  // جوه التطبيق: التطبيق هو اللي بيتصل (و بيفحص النسخة بنفسه)
+  if (NET.bridge && typeof NET.bridge.connect === 'function') {
+    netBindBridge();
+    status('بتصل…');
+    Promise.resolve(NET.bridge.connect(target))
+      .then(() => { NET.status = 'connected'; status('اتوصل — مستني الهوست يبدأ'); netSend({ t: 'join', v: BUILD }); })
+      .catch(err => {
+        NET.status = 'error';
+        NET.err = (err && err.message) || 'مقدرتش أتصل بالهوست';
+        status(NET.err);
+      });
+    return;
+  }
+  // متصفح (اختبار): WebSocket مباشر
   if (!/^[a-z]+:\/\//i.test(target)) target = 'ws://' + target + '/ws';
   target = target.replace(/^http/i, 'ws');
   if (!/\/ws$/.test(target)) target = target.replace(/\/$/, '') + '/ws';
-  if (NET.bridge) {
-    if (typeof NET.bridge.onMessage === 'function') {
-      NET.bridge.onMessage(m => { const d = netParse(m && m.data); if (d && d.t) netGuestMessage(d); });
-    }
-    try { NET.bridge.connect(target); } catch (e) { netLost(); }
-    return;
-  }
-  const ok = netOpenWs(target, () => { netSend({ t: 'join', v: BUILD }); }, () => { netLost(); });
-  if (!ok) { netLost(); return; }
+  const ok = netOpenWs(target, () => { netSend({ t: 'join', v: BUILD }); status('اتوصل — مستني الهوست يبدأ'); }, () => { netLost(); });
+  if (!ok) { status('مقدرتش أتصل'); return; }
   if (NET.ws) NET.ws.addEventListener('message', ev => { const d = netParse(ev.data); if (d && d.t) netGuestMessage(d); });
 }
 
@@ -3073,11 +3146,10 @@ async function boot() {
   $('#btn-net').addEventListener('click', () => { SFX.play('confirm'); netOpenScreen(); });
   $('#netConnect').addEventListener('click', () => {
     SFX.play('confirm');
-    const v = ($('#netIp') && $('#netIp').value || '').trim();
-    netGuestConnect(v);
-    const st = $('#netStatus');
-    if (st && NET.err) st.textContent = NET.err;
+    netGuestConnect(($('#netIp') && $('#netIp').value) || '');
   });
+  $('#netRoleHost').addEventListener('click', () => { SFX.play('confirm'); netChooseRole('host'); });
+  $('#netRoleGuest').addEventListener('click', () => { SFX.play('confirm'); netChooseRole('guest'); });
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
   $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });
   $$('[data-nav]').forEach(b => b.addEventListener('click', () => {

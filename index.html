@@ -138,9 +138,15 @@
           <a class="btn px" id="netApk" href="https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk" target="_blank" rel="noopener">نزّل تطبيق الأندرويد</a>
         </div>
 
+        <div class="net-role hidden" id="netRole">
+          <button class="btn px" id="netRoleHost">أنا الهوست</button>
+          <button class="btn px" id="netRoleGuest">أنا الجيست</button>
+        </div>
+
         <div class="net-panel hidden" id="netGuestBox">
           <div class="net-row"><span>عنوان الهوست</span><input id="netIp" inputmode="numeric" placeholder="192.168.43.1:8080" /></div>
           <button class="btn px" id="netConnect">اتصل</button>
+          <div class="net-row"><span>الحالة</span><b id="netGuestStatus">مستني العنوان</b></div>
         </div>
 
         <div class="net-pick" id="netPick"></div>
