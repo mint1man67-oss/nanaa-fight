@@ -55,5 +55,16 @@
    "dust/2.webp",
    "dust/3.webp"
   ]
+ },
+ "faris": {
+  "canvas": 128,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "faris/0.webp",
+   "faris/1.webp",
+   "faris/2.webp",
+   "faris/3.webp"
+  ]
  }
 }

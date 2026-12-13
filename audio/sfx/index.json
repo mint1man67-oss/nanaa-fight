@@ -120,5 +120,14 @@
  "voice-ziad-combo": "assets/audio/voices/ziad-combo.mp3",
  "voice-ziad-intro": "assets/audio/voices/ziad-intro.mp3",
  "voice-ziad-mohamed-combo": "assets/audio/voices/ziad-mohamed-combo.mp3",
- "voice-ziad-mohamed-intro": "assets/audio/voices/ziad-mohamed-intro.mp3"
+ "voice-ziad-mohamed-intro": "assets/audio/voices/ziad-mohamed-intro.mp3",
+ "voice-faris-ult": "assets/audio/voices/voice-faris-ult.mp3",
+ "voice-faris-hit": [
+  "assets/audio/voices/voice-faris-hit.mp3",
+  "assets/audio/voices/voice-faris-hit2.mp3"
+ ],
+ "voice-faris-win": "assets/audio/voices/voice-faris-win.mp3",
+ "voice-faris-dmg": "assets/audio/voices/voice-faris-dmg.mp3",
+ "voice-faris-select": "assets/audio/voices/voice-faris-select.mp3",
+ "voice-faris-hit2": "assets/audio/voices/voice-faris-hit2.mp3"
 }

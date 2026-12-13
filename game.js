@@ -530,6 +530,9 @@ class Fighter {
     if (!a) return false;
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
+    if (a.ult && match && match.canFinish && match.canFinish(this, match.p1 === this ? match.p2 : match.p1)) {
+      if (match.startFinisher(this, match.p1 === this ? match.p2 : match.p1)) return true;   // فينشر بدل الألتميت
+    }
     if (a.ult) this.meter = 0;
     this.state = 'attack';
     this.setMove(name);
@@ -778,12 +781,12 @@ function rectHit(a, b) {
 const FX = { parts: [], rings: [], floats: [], sprites: [] };
 
 /* شيتات إفكت الإصابة المرسومة (spark-light / heavy / ult / block / dust) */
-const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [] };
+const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [] };
 async function loadFXSheets() {
   try {
     const res = await fetch('assets/fx/index.json', { cache: 'force-cache' });
     const j = await res.json();
-    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust' };
+    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris' };
     for (const [slug, def] of Object.entries(j)) {
       const key = map[slug];
       if (!key) continue;
@@ -1336,6 +1339,8 @@ class Match {
     }
     this.cats.length = 0;
     this.timer = 99;
+    this.fin = null;                     // مشهد الفتاليتي/الفريندشيب
+    this.finPrompted = false;
     this.phase = 'intro'; this.phaseT = 0;
     this.announce(this.wins[0] + this.wins[1] === 0 ? 'استعد' : `الجولة ${this.round}`, 1.0);
     SFX.play('round');
@@ -1349,6 +1354,46 @@ class Match {
 
   announce(text, dur = 1.2, sub = '') {
     this.ann = { text, sub, t: 0, dur };
+  }
+
+  /* الفتاليتي و الفريندشيب */
+  finisherKind(owner) {
+    const pref = (SETTINGS.finishers && SETTINGS.finishers[owner.id]) || SETTINGS.finisher || 'random';
+    if (pref !== 'random') return pref;
+    return Math.random() < 0.5 ? 'fatality' : 'friend';
+  }
+  canFinish(owner, opp) {
+    return owner && opp && opp.state !== 'ko' && !opp.dead && opp.hp <= opp.maxhp * 0.25 && owner.meter >= 100;
+  }
+  startFinisher(owner, opp) {
+    const kind = this.finisherKind(owner);
+    const has = owner.frames && owner.frames[kind] && owner.frames[kind].frames.length;
+    if (!has) return false;               // الشخصية لسه ملهاش فريمات: نرجع للألتميت العادي
+    this.fin = { owner, opp, kind, t: 0, dur: 1.6 };
+    this.phase = 'finisher';
+    owner.state = 'attack'; owner.setMove(kind); owner.mt = 0; owner.vx = 0;
+    // الحركة نفسها مش ضربة: ضرر صفر و نافذة إصابة مقفولة
+    owner.act = { name: kind, data: { dmg: 0, hitstun: 0, knock: 0, meter: 0, win: [9, 9], cd: 0, dur: 670, sfx: 'ui' }, hit: false, fired: false };
+    owner.meter = 0;
+    opp.vx = 0; opp.state = 'hit'; opp.hitstun = 2.2;
+    this.announce(kind === 'fatality' ? 'فتاليتي!' : 'فريندشيب!', 1.1);
+    SFX.play(kind === 'fatality' ? 'ultimate' : 'confirm');
+    this.shake = 10; this.shakeT = 0.2;
+    return true;
+  }
+  updateFinisher(dt) {
+    const f = this.fin;
+    if (!f) return;
+    f.t += dt;
+    const k = f.t / f.dur;
+    if (k > 0.35 && !f.down) { f.down = true; f.opp.setDown(2.0); spawnSparks(f.opp.x, f.opp.y - f.opp.bodyH * 0.5, f.owner.facing, 22, '255,120,150'); spawnRing(f.opp.x, f.opp.y - f.opp.bodyH * 0.5, '255,120,150', 12, 170, 0.4); }
+    if (f.t >= f.dur) {
+      const w = f.owner === this.p1 ? 'p1' : 'p2';
+      const winner = f.kind === 'fatality' ? f.owner : f.owner;   // الاتنين فوز للاعب
+      this.fin = null;
+      this.finMessage = f.kind === 'fatality' ? 'فتاليتي' : 'فريندشيب — كسب ودي';
+      this.endRound(w);
+    }
   }
 
   spawnCat(f) { this.cats.push(new Cat(f)); }
@@ -1545,6 +1590,9 @@ class Match {
     this.shake = Math.min(26, 6 + dmg * 1.5);
     this.shakeT = 0.26;
     const cx = (box.x + box.w / 2 + target.x) / 2, cy = target.y - target.bodyH * 0.6;
+    if (attacker.id === 'faris' && FXS.faris && FXS.faris.length) {   // بصمة فارس: القوس الفضي
+      spawnHitFx('faris', cx, cy, data.ult ? 260 : 190);
+    }
     const tier = data.ult ? 'sparkUlt' : (data.heavy ? 'sparkHeavy' : 'sparkLight');
     const size = data.ult ? 300 : (data.heavy ? 215 : 160);
     if (!spawnHitFx(tier, cx, cy, size)) spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
@@ -1597,12 +1645,20 @@ class Match {
         break;
 
       case 'fight': {
+        // "Finish Him": الخصم في آخر صحة و الميتر كامل
+        for (const [me, opp] of [[this.p1, this.p2], [this.p2, this.p1]]) {
+          if (!this.finPrompted && this.canFinish(me, opp)) {
+            this.finPrompted = true;
+            this.announce('اقتله! اضغط الألتميت', 1.4);
+          }
+        }
         if (this.p2.isCPU && this.p2.ai) this.p2.ai.update(this.p2, this.p1, dt, this);
         this.p1.update(dt, opp1, this);
         this.p2.update(dt, opp2, this);
         this.cats.forEach(c => c.update(dt, c.owner === this.p1 ? this.p2 : this.p1, this));
         this.updateDrowns(dt);
         this.updateScenes(dt);
+        this.updateFinisher(dt);
         this.cats = this.cats.filter(c => !c.dead);
 
         this.timer -= dt;
@@ -1624,6 +1680,14 @@ class Match {
           this.p1.x = clamp(this.p1.x, 160, VW - 160);
           this.p2.x = clamp(this.p2.x, 160, VW - 160);
         }
+        break;
+      }
+
+      case 'finisher': {
+        this.p1.update(dt, opp1, this);
+        this.p2.update(dt, opp2, this);
+        this.updateScenes(dt);
+        this.updateFinisher(dt);
         break;
       }
 
@@ -1772,7 +1836,7 @@ class Match {
    8) الواجهة و الحالة
    ========================================================================== */
 
-const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', control: 'both', quality: 'high', stage: 'random' };
+const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', control: 'both', quality: 'high', stage: 'random', finisher: 'random' };
 const SKEY = 'nanaa-fight-settings-v1';
 function loadSettings() {
   try {
@@ -1819,7 +1883,7 @@ function buildSelectGrid() {
     card.addEventListener('mouseenter', hoverOn);
     card.addEventListener('focus', hoverOn);
     card.addEventListener('click', () => pickChar(id));
-    (i < 6 ? top : bot).appendChild(card);
+    (i < 6 ? top : bot).appendChild(card);   // ١٢: ٦ فوق و ٦ تحت
   });
 }
 
@@ -1982,6 +2046,7 @@ function bindSettingsUI() {
   bindSeg('#setShake', 'shake', v => v === 'on');
   bindSeg('#setControl', 'control', v => v);
   bindSeg('#setQuality', 'quality', v => v);
+  bindSeg('#setFinisher', 'finisher', v => v);
   buildStagePicker();
   const vol = $('#setVol');
   vol.value = Math.round(SETTINGS.volume * 100);
