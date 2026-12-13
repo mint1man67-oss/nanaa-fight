@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v33';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v35';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -522,13 +522,35 @@ const REACH = {
   'livo':         { ultimate: 275, special1: 225, special2: 200 }
 };
 
-const MV_LABEL = { punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣', special1: 'مهارة ١', special2: 'مهارة ٢', special2m: 'مهارة ٢', ultimate: 'الالتميت', idle: 'وقوف', walk: 'مشي', jump: 'نطة', mobility: 'داش', hurt: 'استقبال ضربة', down: 'على الأرض', win: 'فوز', death: 'موت', fatality: 'فتاليتي', friend: 'فريندشيب' };
+
+// ===== فروق الشخصيات: ضرر / سرعة / صحة =====
+// كل شخصية ليها نقطة قوة واضحة. الأرقام مقارنة بالمتوسط (نعنع = ١.٠٠)
+const CH_STATS = {
+  'nanaa':        { dmg: 1.00, spd: 1.00, hp: 100, tag: 'متوازن' },
+  'ahmed':        { dmg: 0.90, spd: 1.16, hp: 94,  tag: 'سريع' },
+  'fox':          { dmg: 1.10, spd: 1.00, hp: 106, tag: 'قوي' },
+  'livo':         { dmg: 0.94, spd: 0.92, hp: 114, tag: 'متين' },
+  'mr-ali':       { dmg: 1.18, spd: 0.90, hp: 100, tag: 'ضربات تقيلة' },
+  'roma':         { dmg: 0.88, spd: 1.12, hp: 96,  tag: 'سريع' },
+  'saiko':        { dmg: 1.04, spd: 0.98, hp: 98,  tag: 'مدى طويل' },
+  'seif':         { dmg: 0.92, spd: 1.22, hp: 88,  tag: 'أسرع واحد' },
+  'ziad':         { dmg: 1.06, spd: 1.06, hp: 96,  tag: 'هجومي' },
+  'nanaa-small':  { dmg: 0.86, spd: 1.26, hp: 84,  tag: 'صغير و سريع' },
+  'ziad-mohamed': { dmg: 1.20, spd: 0.94, hp: 102, tag: 'أعلى ضرر' },
+  'faris':        { dmg: 1.02, spd: 1.08, hp: 98,  tag: 'مدى بعيد' }
+};
+function chStats(id) { return CH_STATS[id] || { dmg: 1, spd: 1, hp: 100, tag: '' }; }
+
+// أطلس الشخصية لازم يكون شيت ٢٥٦×٢٥٦ (صفوف/أعمدة). لو مش كده، الشخصية لازم ترسم من فريماتها هي بس.
+function isSheetImg(img) { return !!img && img.width >= 256 && img.height >= 256 && img.width % 256 === 0 && img.height % 256 === 0; }
+
+const MV_LABEL = { punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣', special1: 'مهارة ١', special2: 'مهارة ٢', special2m: 'مهارة ٢', ultimate: 'الالتميت', idle: 'وقوف', walk: 'مشي', jump: 'نطة', mobility: 'داش', hurt: 'استقبال ضربة', down: 'على الأرض', win: 'فوز', death: 'موت' };
 const PROJ_TYPE = { nanaa: 'cat', livo: 'code' };
 const PROJ_LABEL = { cat: 'قطة', code: 'كود' };
 
 const MOVE_AR = {
   idle: 'ثبات', walk: 'مشي', jump: 'نطة', punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣',
-  mobility: 'حركة سريعة', special1: 'مهارة ١', special2: 'مهارة ٢', ultimate: 'الالتميت', win: 'فوز', death: 'موت'
+  mobility: 'حركة سريعة', special1: 'مهارة ١', special2: 'مهارة ٢', ultimate: 'الالتميت', win: 'فوز', death: 'موت', hurt: 'متأذي'
 };
 
 /* ==========================================================================
@@ -548,13 +570,16 @@ class Fighter {
     this.moves = ASSETS.reg[id];
     this.frames = null;      // يتحدد بعد تحميل الفريمات المستقلة (لو موجودة)
     this.framesOnly = !!(ASSETS.framesOnly && ASSETS.framesOnly[id]);   // ممنوع ترجع لأطلس شخصية تانية
+    this.needsFrames = this.framesOnly || !isSheetImg(this.atlas);      // مفيش أطلس صالح: لازم فريمات مستقلة
     const s2 = this.moves.special2 || {};
     this.projType = s2.proj || PROJ_TYPE[id] || (s2.src === 'catthrow' ? 'cat' : null);   // نعنع: قطة، ليفو: كود، الباقي مفيش
     this.catMove = this.projType === 'cat';
     this.x = x; this.y = GROUND;
     this.vx = 0; this.vy = 0;
     this.facing = facing;
-    this.hp = 100; this.maxhp = 100;
+    const st = chStats(id);
+    this.dmgMul = st.dmg; this.spdMul = st.spd; this.tag = st.tag;
+    this.maxhp = st.hp; this.hp = this.maxhp;
     this.meter = 0;
     this.onGround = true;
     this.isCPU = !!opts.isCPU;
@@ -619,8 +644,17 @@ class Fighter {
   // متخبوط من عربية فوكس: فريمين hitcar قبل ما يقع على الأرض
   setCar(t) { if (this.frames && this.frames.hitcar) { this.carT = t; this.carDur = t; this.vx = 0; } }
 
+  // الفريمات بتتحمّل في الخلفية: لو وصلت بعد بداية الماتش، بنربطها هنا
+  syncFrames() {
+    if (this.frames || !this.needsFrames) return !!this.frames;   // اللي عنده أطلس سليم بيفضل عليه (مفيش تبديل في نص الماتش)
+    const set = ASSETS.frames && ASSETS.frames[this.id];
+    if (set && Object.keys(set).length) { this.frames = set; return true; }
+    return false;
+  }
+
   draw(ctx, alpha = 1) {
-    if (this.hidden) return;                 // جوه المراية: مش بيتـرسم
+    if (this.hidden) return;
+    this.syncFrames();                 // جوه المراية: مش بيتـرسم
     // فريمات المراية: سحب (mirror-in) أو طلوع (mirror-out)
     if (this.mirrorPhase && this.frames) {
       const set = this.frames['mirror-' + this.mirrorPhase];
@@ -699,6 +733,15 @@ class Fighter {
       const sc = S * (own.scale || 1) * (own.fs || 1);
       if (fr) ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
     } else {
+      if (this.needsFrames) {
+        // احتياطي: الصورة كاملة كستاند (لو الفريمات فشلت تحميل) بدل ما تختفي الشخصية
+        const im = this.atlas;
+        if (im && im.width) {
+          const h = this.bodyH, w = h * (im.width / im.height);
+          ctx.drawImage(im, -w / 2, -h, w, h);
+        }
+        ctx.restore(); return;
+      }
       ctx.drawImage(this.atlas, idx * 256, m.row * 256, 256, 256, (-128 + dx) * S, -252 * S, 256 * S, 256 * S);
     }
     ctx.restore();
@@ -745,9 +788,6 @@ class Fighter {
     if (!a) return false;
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
-    if (a.ult && match && match.canFinish && match.canFinish(this, match.p1 === this ? match.p2 : match.p1)) {
-      if (match.startFinisher(this, match.p1 === this ? match.p2 : match.p1)) return true;   // فينشر بدل الألتميت
-    }
     if (a.ult) this.meter = 0;
     this.state = 'attack';
     this.setMove(name);
@@ -771,7 +811,7 @@ class Fighter {
     this.dashDir = dir;
     this.dashCD = 1.9;
     this.invuln = 0.26;
-    this.vx = dir * 1600;   // الداش بيعدّي مسافة معقولة (كان قصير أوي)
+    this.vx = dir * 1600 * (this.spdMul || 1);   // الداش بيعدّي مسافة معقولة (كان قصير أوي)
     SFX.play('dash');
     return true;
   }
@@ -780,8 +820,11 @@ class Fighter {
     // تناقص الضرر مع طول الكومبو: ١٠٠٪ / ٩٠ / ٨٠ / ٧٠ / ٦٠ / ٥٠ و بعد كده ثابت (منع الإنفينيت)
     const COMBO_SCALE = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
     const scale = COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, attacker.combo || 0)];
-    const dmg = blocked ? Math.max(1, a.dmg * 0.15) : Math.round(a.dmg * scale);
+    const mul = (attacker && attacker.dmgMul) || 1;
+    const dmg = blocked ? Math.max(1, a.dmg * 0.15 * mul) : Math.round(a.dmg * scale * mul);
     this.hp = clamp(this.hp - dmg, 0, this.maxhp);
+    // الشريط بيقرّب لعدد صحيح: لو الصحة أقل من نص، الشريط بيبان فاضي — لازم تبقى KO فعلاً
+    if (this.hp < 0.5) this.hp = 0;
     this.ghostDelay = 0.35;
     this.flash = 1;
     this.meter = clamp(this.meter + (blocked ? 3 : 6), 0, 100);
@@ -968,7 +1011,7 @@ class Fighter {
       if (this.onGround) {
         const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
         if (dir !== 0) {
-          this.vx = dir * 250;
+          this.vx = dir * 250 * (this.spdMul || 1);
           if (this.state !== 'walk') { this.state = 'walk'; this.setMove('walk'); }
         } else if (this.state === 'walk' || this.state === 'block') {
           this.state = 'idle'; this.setMove('idle');
@@ -1176,11 +1219,14 @@ async function loadFrameSets() {
   const loadImg = (src) => loadImage(src, { fallback: false, timeout: 15000 });
   const jobs = [];
   ASSETS.framesOnly = ASSETS.framesOnly || {};
+  ASSETS.frameWait = ASSETS.frameWait || {};
   for (const [cid, ch] of Object.entries(idx.characters)) {
     ASSETS.frames[cid] = {};
     if (ch.framesOnly) ASSETS.framesOnly[cid] = true;   // شخصية كل حركاتها من فريماتها هي
+    let markDone; ASSETS.frameWait[cid] = new Promise(r => { markDone = r; });
+    const mine = [];
     for (const [mv, m] of Object.entries(ch.moves || {})) {
-      jobs.push((async () => {
+      const job = ((async () => {
         // كل فريم ممكن يكون صورة مستقلة بمقاسها وارتكازها، أو اسم ملف بسيط
         const list = m.frames || [];
         const imgs = await Promise.all(list.map(f => loadImg(base + cid + '/' + (typeof f === 'string' ? f : f.file))));
@@ -1197,7 +1243,9 @@ async function loadFrameSets() {
           scale: ch.scale || (ch.height ? ((ASSETS.roster[cid] && ASSETS.roster[cid].h) || ch.height) / ch.height : 1)
         };
       })());
+      mine.push(job);
     }
+    jobs.push(Promise.all(mine).then(() => markDone(true)));
   }
   await Promise.all(jobs);
 }
@@ -1625,46 +1673,6 @@ class Match {
     this.ann = { text, sub, t: 0, dur };
   }
 
-  /* الفتاليتي و الفريندشيب */
-  finisherKind(owner) {
-    const pref = (SETTINGS.finishers && SETTINGS.finishers[owner.id]) || SETTINGS.finisher || 'random';
-    if (pref !== 'random') return pref;
-    return Math.random() < 0.5 ? 'fatality' : 'friend';
-  }
-  canFinish(owner, opp) {
-    return owner && opp && opp.state !== 'ko' && !opp.dead && opp.hp <= opp.maxhp * 0.25 && owner.meter >= 100;
-  }
-  startFinisher(owner, opp) {
-    const kind = this.finisherKind(owner);
-    const has = owner.frames && owner.frames[kind] && owner.frames[kind].frames.length;
-    if (!has) return false;               // الشخصية لسه ملهاش فريمات: نرجع للألتميت العادي
-    this.fin = { owner, opp, kind, t: 0, dur: 1.6 };
-    this.phase = 'finisher';
-    owner.state = 'attack'; owner.setMove(kind); owner.mt = 0; owner.vx = 0;
-    // الحركة نفسها مش ضربة: ضرر صفر و نافذة إصابة مقفولة
-    owner.act = { name: kind, data: { dmg: 0, hitstun: 0, knock: 0, meter: 0, win: [9, 9], cd: 0, dur: 670, sfx: 'ui' }, hit: false, fired: false };
-    owner.meter = 0;
-    opp.vx = 0; opp.state = 'hit'; opp.hitstun = 2.2;
-    this.announce(kind === 'fatality' ? 'فتاليتي!' : 'فريندشيب!', 1.1);
-    SFX.play(kind === 'fatality' ? 'ultimate' : 'confirm');
-    this.shake = 10; this.shakeT = 0.2;
-    return true;
-  }
-  updateFinisher(dt) {
-    const f = this.fin;
-    if (!f) return;
-    f.t += dt;
-    const k = f.t / f.dur;
-    if (k > 0.35 && !f.down) { f.down = true; f.opp.setDown(2.0); spawnSparks(f.opp.x, f.opp.y - f.opp.bodyH * 0.5, f.owner.facing, 22, '255,120,150'); spawnRing(f.opp.x, f.opp.y - f.opp.bodyH * 0.5, '255,120,150', 12, 170, 0.4); }
-    if (f.t >= f.dur) {
-      const w = f.owner === this.p1 ? 'p1' : 'p2';
-      const winner = f.kind === 'fatality' ? f.owner : f.owner;   // الاتنين فوز للاعب
-      this.fin = null;
-      this.finMessage = f.kind === 'fatality' ? 'فتاليتي' : 'فريندشيب — كسب ودي';
-      this.endRound(w);
-    }
-  }
-
   /* عناصر المرحلة اللي بتترمي */
   spawnProps() {
     this.props = [];
@@ -2058,10 +2066,10 @@ class Match {
 
       case 'fight': {
         // "Finish Him": الخصم في آخر صحة و الميتر كامل
-        for (const [me, opp] of [[this.p1, this.p2], [this.p2, this.p1]]) {
-          if (!this.finPrompted && this.canFinish(me, opp)) {
+        for (const [me] of [[this.p1], [this.p2]]) {
+          if (!this.finPrompted && me.meter >= 100) {
             this.finPrompted = true;
-            this.announce('اقتله! اضغط الألتميت', 1.4);
+            this.announce('الالتميت جاهز!', 1.2);
           }
         }
         if (this.training) { this.timer = 99; }        // التدريب: الوقت مفتوح
@@ -2071,19 +2079,20 @@ class Match {
         this.cats.forEach(c => c.update(dt, c.owner === this.p1 ? this.p2 : this.p1, this));
         this.updateDrowns(dt);
         this.updateScenes(dt);
-        this.updateFinisher(dt);
         this.updateProps(dt);
         this.cats = this.cats.filter(c => !c.dead);
 
         this.timer -= dt;
         if (this.timer <= 0) {
           this.timer = 0;
-          const w = this.p1.hp === this.p2.hp ? 'draw' : (this.p1.hp > this.p2.hp ? 'p1' : 'p2');
+          const a1 = Math.round(this.p1.hp), a2 = Math.round(this.p2.hp);
+          const w = a1 === a2 ? 'draw' : (a1 > a2 ? 'p1' : 'p2');
           this.endRound(w);
         }
-        // خسارة
-        if (this.p1.hp <= 0 || this.p2.hp <= 0) {
-          const w = this.p1.hp <= 0 && this.p2.hp <= 0 ? 'draw' : (this.p2.hp <= 0 ? 'p1' : 'p2');
+        // خسارة: اللي صحة صفره هو اللي بيخسر (نفس تقريب الشريط: أقل من نص = صفر)
+        const dead1 = this.p1.hp < 0.5, dead2 = this.p2.hp < 0.5;
+        if (dead1 || dead2) {
+          const w = dead1 && dead2 ? 'draw' : (dead2 ? 'p1' : 'p2');
           this.endRound(w);
         }
         // منع التراكب
@@ -2097,14 +2106,6 @@ class Match {
         break;
       }
 
-      case 'finisher': {
-        this.p1.update(dt, opp1, this);
-        this.p2.update(dt, opp2, this);
-        this.updateScenes(dt);
-        this.updateFinisher(dt);
-        break;
-      }
-
       case 'roundover': {
         this.phaseT += dt;
         this.p1.update(dt, opp1, this);
@@ -2113,7 +2114,8 @@ class Match {
         this.updateDrowns(dt);
         this.updateScenes(dt);
         if (this.phaseT > 2.4) {
-          if (this.wins[0] >= this.needWins || this.wins[1] >= this.needWins) {
+          const maxRounds = this.needWins * 2 + 1;
+          if (this.wins[0] >= this.needWins || this.wins[1] >= this.needWins || this.round >= maxRounds) {
             this.phase = 'over';
             this.over = true;
             this.result = this.wins[0] > this.wins[1] ? 'p1' : this.wins[1] > this.wins[0] ? 'p2' : 'draw';
@@ -2606,7 +2608,7 @@ function netGuestTick(dt) {
    8) الواجهة و الحالة
    ========================================================================== */
 
-const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', control: 'both', quality: 'high', stage: 'random', finisher: 'random' };
+const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', control: 'both', quality: 'high', stage: 'random', };
 const SKEY = 'nanaa-fight-settings-v1';
 function loadSettings() {
   try {
@@ -2712,9 +2714,13 @@ function updatePreview() {
   const c = ASSETS.roster[id];
   $('#pvName').textContent = c.name;
   $('#pvTag').textContent = UI.picks[0] === id ? 'لاعب ١' : UI.picks[1] === id ? 'لاعب ٢' : 'استعراض';
-  $('#pvStats').innerHTML = `<span>الطول ${ASSETS.maxH || c.h}</span><span>١٢ حركة</span>`;
+  const st = chStats(id);
+  $('#pvStats').innerHTML = `<span>الطول ${ASSETS.maxH || c.h}</span><span>١٢ حركة</span>` +
+    (st.tag ? `<span class="pv-tagline">${st.tag}</span>` : '') +
+    `<span>ضرر ×${st.dmg.toFixed(2)}</span><span>سرعة ×${st.spd.toFixed(2)}</span><span>صحة ${st.hp}</span>`;
   const moves = ASSETS.reg[id];
-  $('#pvMoves').innerHTML = Object.keys(moves).map(k => `<span>${MOVE_AR[k] || k}</span>`).join('');
+  const HIDDEN_MOVES = { fatality: 1, friend: 1 };
+  $('#pvMoves').innerHTML = Object.keys(moves).filter(k => !HIDDEN_MOVES[k]).map(k => `<span>${MOVE_AR[k] || k}</span>`).join('');
   startPreviewAnim(id);
 }
 
@@ -2779,34 +2785,6 @@ function bindSeg(sel, key, cast = v => v) {
   UI.syncSegs[key] = sync;
   return sync;
 }
-function buildFinisherList() {
-  const box = $('#setFinList');
-  if (!box || !ASSETS.roster) return;
-  SETTINGS.finishers = SETTINGS.finishers || {};
-  box.innerHTML = '';
-  for (const id of Object.keys(ASSETS.roster)) {
-    const row = document.createElement('div');
-    row.className = 'fin-row';
-    const nm = document.createElement('span');
-    nm.textContent = ASSETS.roster[id].name;
-    const seg = document.createElement('div');
-    seg.className = 'seg pxseg';
-    [['random', 'عشوائي'], ['fatality', 'فتاليتي'], ['friend', 'فريندشيب']].forEach(([v, label]) => {
-      const b = document.createElement('button');
-      b.dataset.v = v; b.textContent = label;
-      b.classList.toggle('on', (SETTINGS.finishers[id] || 'random') === v);
-      b.addEventListener('click', () => {
-        SETTINGS.finishers[id] = v;
-        $$('button', seg).forEach(x => x.classList.toggle('on', x === b));
-        saveSettings(); SFX.play('ui');
-      });
-      seg.appendChild(b);
-    });
-    row.appendChild(nm); row.appendChild(seg);
-    box.appendChild(row);
-  }
-}
-
 function buildMoveTable() {
   const sel = $('#mvChar'), box = $('#mvTable');
   if (!sel || !box || !ASSETS.roster) return;
@@ -2873,8 +2851,7 @@ function bindSettingsUI() {
   bindSeg('#setShake', 'shake', v => v === 'on');
   bindSeg('#setControl', 'control', v => v);
   bindSeg('#setQuality', 'quality', v => v);
-  bindSeg('#setFinisher', 'finisher', v => v);
-  buildFinisherList();
+
   buildStagePicker();
   const vol = $('#setVol');
   vol.value = Math.round(SETTINGS.volume * 100);
@@ -3012,6 +2989,26 @@ function attachFrames(f) {
 }
 
 function startMatch() {
+  // شخصيات ملهاش أطلس صالح (زياد محمد، فارس، نعنع الصغنن): لازم نستنى فريماتها قبل ما نبدأ
+  if (!startMatch._waiting) {
+    const need = [UI.picks[0], UI.picks[1]].filter(id => id && (!ASSETS.chars[id] || !isSheetImg(ASSETS.chars[id])));
+    const missing = need.filter(id => !(ASSETS.frames[id] && Object.keys(ASSETS.frames[id]).length));
+    if (missing.length) {
+      startMatch._waiting = true;
+      showScreen('loading');
+      const lt = $('#loadtxt'); if (lt) lt.textContent = 'بنحمّل حركات ' + missing.map(id => (ASSETS.roster[id] || {}).name || id).join(' و ') + '…';
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        const still = need.filter(id => !(ASSETS.frames[id] && Object.keys(ASSETS.frames[id]).length));
+        if (!still.length || Date.now() - t0 > 12000) {
+          clearInterval(iv); startMatch._waiting = false;
+          if (lt) lt.textContent = 'بنجهّز الشخصيات…';
+          startMatch();
+        }
+      }, 150);
+      return;
+    }
+  }
   setTimeout(() => { if (match) { attachFrames(match.p1); attachFrames(match.p2); } }, 0);
   // اسم زر مهارة ٢ على التابلت حسب الشخصية (نعنع = قطة)
   { const tb = document.querySelector('.tbtn.atk.a3');
@@ -3282,7 +3279,6 @@ async function boot() {
   }
   buildSelectGrid();
   buildStagePicker();   // المراحل بقت محمّلة: ابني القايمة تاني
-  buildFinisherList();
   buildMoveTable();
   showScreen('menu');
   setTimeout(() => loadRestAssets(), 60);   // الباقي في الخلفية، مبيوقفش اللعب
@@ -3479,5 +3475,5 @@ function initMenu() {
 }
 
 window.__menu = { menuDrawChar, menuFrameSet, MENU };
-window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX, PROPS, NET, netSend, netGuestInput, isNativeApp };
+window.__game = { get match() { return match; }, set match(v) { match = v; }, startMatch, Match, UI, SETTINGS, ASSETS, ATK, GROUND, S, VW, SFX, PROPS, NET, netSend, netGuestInput, isNativeApp };
 boot();
