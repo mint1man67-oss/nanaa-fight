@@ -1,3 +1,4 @@
+const BUILD = 'v4';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 'use strict';
 /* ==========================================================================
    قتال الشلة — لعبة قتال ٢د على المتصفح
@@ -230,7 +231,7 @@ const PROPS = { mirror: [], truckRam: [], truckWin: [], ready: false };
 const PROPSET = { ready: false };
 async function loadPropSet() {
   try {
-    const j = await (await fetch('assets/props/index.json')).json();
+    const j = await (await fetch('assets/props/index.json?v=' + BUILD, { cache: 'no-cache' })).json();
     const load = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/props/' + src; });
     for (const [kind, states] of Object.entries(j)) {
       PROPSET[kind] = {};
@@ -245,7 +246,7 @@ async function loadPropSet() {
 async function loadProps() {
   const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
   try {
-    const r = await fetch('assets/fx/props.json', { cache: 'no-cache' });
+    const r = await fetch('assets/fx/props.json?v=' + BUILD, { cache: 'no-cache' });
     if (!r.ok) return;
     const j = await r.json();
     PROPS.mirror = (await Promise.all((j.mirror || []).map(f => load(f.file)))).filter(Boolean);
@@ -257,7 +258,7 @@ async function loadProps() {
 
 async function loadAssets(onProgress) {
   const IN = window.__INLINE;
-  const j = (u, key) => IN && IN[key] ? Promise.resolve(IN[key]) : fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
+  const j = (u, key) => IN && IN[key] ? Promise.resolve(IN[key]) : fetch(u + '?v=' + BUILD, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
   const [roster, reg, cats, stages] = await Promise.all([
     j('assets/roster.json', 'roster'), j('assets/reg.json', 'reg'),
     j('assets/cats.json', 'cats'), j('assets/stages.json', 'stages').catch(() => [])]);
@@ -817,7 +818,7 @@ const FX = { parts: [], rings: [], floats: [], sprites: [] };
 const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [] };
 async function loadFXSheets() {
   try {
-    const res = await fetch('assets/fx/index.json', { cache: 'force-cache' });
+    const res = await fetch('assets/fx/index.json?v=' + BUILD, { cache: 'no-cache' });
     const j = await res.json();
     const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind' };
     for (const [slug, def] of Object.entries(j)) {
@@ -944,7 +945,7 @@ async function loadFrameSets() {
   let idx = null;
   try {
     const inline = window.__INLINE && window.__INLINE.framesIndex;
-    idx = inline || await (await fetch('assets/frames/index.json', { cache: 'no-cache' })).json();
+    idx = inline || await (await fetch('assets/frames/index.json?v=' + BUILD, { cache: 'no-cache' })).json();
   } catch (e) { return; }                       // مفيش فريمات: نكمل بالأطلس
   if (!idx || !idx.characters) return;
   const base = idx.base || 'assets/frames/';
@@ -2066,9 +2067,12 @@ function renderSelect() {
   const n1 = UI.picks[0] ? ASSETS.roster[UI.picks[0]].name : '—';
   const n2 = UI.picks[1] ? ASSETS.roster[UI.picks[1]].name : '—';
   $('#slot1').innerHTML = `<span>لاعب ١</span><b>${n1}</b>`;
-  $('#slot2').innerHTML = `<span>${UI.mode === 'cpu' ? 'الكمبيوتر' : 'لاعب ٢'}</span><b>${n2}</b>`;
-  $('#btnStart').disabled = !(UI.picks[0] && UI.picks[1]);
-  $('#selTurn').textContent = UI.picks[0] && UI.picks[1] ? 'جاهزين' : (UI.turn === 0 ? 'لاعب ١ يختار' : 'لاعب ٢ يختار');
+  $('#slot2').innerHTML = `<span>${UI.mode === 'cpu' ? 'الكمبيوتر' : UI.mode === 'tower' ? 'الخصم (عشوائي)' : 'لاعب ٢'}</span><b>${n2}</b>`;
+  // التاور: الخصم بيتحدد عشوائي جوه startMatch، فمش محتاجين اختيار لاعب ٢
+  const need2 = UI.mode !== 'tower';
+  const ready = !!(UI.picks[0] && (UI.picks[1] || !need2));
+  $('#btnStart').disabled = !ready;
+  $('#selTurn').textContent = ready ? 'جاهزين' : (UI.turn === 0 ? 'لاعب ١ يختار' : 'لاعب ٢ يختار');
   updatePreview();
 }
 
@@ -2626,9 +2630,12 @@ async function boot() {
   }));
   $('#btnRandom').addEventListener('click', () => {
     const ids = Object.keys(ASSETS.roster);
-    UI.picks = [pick(ids), null]; UI.turn = 1; UI.hover = UI.picks[0];
-    renderSelect();
-    setTimeout(() => { UI.picks[1] = pick(ids.filter(x => x !== UI.picks[0])); renderSelect(); SFX.play('confirm'); }, 300);
+    // عشوائي = يختار الخصم. اختيار اللاعب نفسه ميتغيّرش لو هو مختار بالفعل.
+    if (!UI.picks[0]) UI.picks[0] = pick(ids);
+    const pool = ids.filter(x => x !== UI.picks[0]);
+    UI.picks[1] = pick(pool);
+    UI.turn = 0; UI.hover = UI.picks[1];
+    renderSelect(); SFX.play('confirm');
   });
   $('#btnStart').addEventListener('click', startMatch);
   $('#btnRematch').addEventListener('click', () => { SFX.play('confirm'); startMatch(); });

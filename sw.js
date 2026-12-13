@@ -1,5 +1,5 @@
 /* Service worker: اللعبة تتحمل كاملة بعد أول زيارة و تشتغل من غير نت */
-const CACHE = 'nanaa-fight-6ad3e41d';
+const CACHE = 'nanaa-fight-v4';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
 const ASSETS = [
 "assets/audio/voices/ahmed-dmg.mp3",
 "assets/audio/voices/ahmed-hit.mp3",
@@ -815,7 +815,23 @@ self.addEventListener('fetch', e => {
     })());
     return;
   }
-  // الأصول: من الكاش فوراً، و في الخلفية بنجيب النسخة الجديدة (stale-while-revalidate)
+  // الكود و البيانات (js/json/html): الشبكة الأول دايماً — عشان أي نشرة توصل من غير ما اللاعب يعمل تحديث
+  const isCode = /\.(js|json|webmanifest|css)$/.test(url.pathname);
+  if (isCode) {
+    e.respondWith((async () => {
+      try {
+        const fresh = await fetch(req, { cache: 'no-store' });
+        const c = await caches.open(CACHE);
+        c.put(req, fresh.clone());
+        return fresh;
+      } catch (err) {
+        const hit = await caches.match(req);
+        return hit || new Response('', {status: 504});
+      }
+    })());
+    return;
+  }
+  // بقية الأصول (صور/صوت): من الكاش فوراً، و في الخلفية بنجيب النسخة الجديدة
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     const hit = await c.match(req);
