@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v42';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v43';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -532,7 +532,8 @@ const ATK = {
   special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true, heavy: true, cd: 0.50 },   // نعنع بس (catthrow)
   special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.298, 0.447], hitstun: 0.42, blockstun: 0.20, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },
   // فوكس: مهارة ٢ = تحول لثعلب و عضة (أنيميشن أطول: ٨ فريمات) فالفريم الضارب متأخر
-  special2fox:{ dmg: 12, reach: 215, top: 240, bot: 30, win: [0.43, 0.57], hitstun: 0.45, blockstun: 0.20, knock: 280, meter: 12, sfx: 'special2', heavy: true, cd: 0.60 },                      // مهارة ٢ لأي شخصية تانية
+  special2fox:{ dmg: 12, reach: 215, top: 240, bot: 30, win: [0.43, 0.57], hitstun: 0.45, blockstun: 0.20, knock: 280, meter: 12, sfx: 'special2', heavy: true, cd: 0.60 },
+  special1fox:{ dmg: 14, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.38, blockstun: 0.22, knock: 300, meter: 12, sfx: 'special1', projectile: true, proj: 'fox', heavy: true, cd: 0.62 },   // فوكس: مهارة ١ = رمي الثعلب                      // مهارة ٢ لأي شخصية تانية
   ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.364, 0.545], hitstun: 0.75, blockstun: 0.30, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 },
   // داكي: الالتميت نيزك بينزل من السما على مكان الخصم (مش ضربة يد)
   ultimateMeteor: { dmg: 30, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.85, blockstun: 0.32, knock: 520, meter: 0, sfx: 'ultimate', launch: 420, ult: true, heavy: true, meteor: true, projectile: true, cd: 0.90 }
@@ -823,7 +824,8 @@ class Fighter {
     // مهارة ٢: القطة لنعنع بس، والباقي ضربة من أنيميشن الشخصية نفسها
     const a = (name === 'ultimate' && this.id === 'daki') ? ATK.ultimateMeteor
       : ((name === 'special2' && this.id === 'fox') ? ATK.special2fox
-        : ((name === 'special2' && !this.projType) ? ATK.special2m : ATK[name]));
+        : ((name === 'special1' && this.id === 'fox') ? ATK.special1fox
+        : ((name === 'special2' && !this.projType) ? ATK.special2m : ATK[name])));
     if (!a) return false;
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
@@ -980,6 +982,7 @@ class Fighter {
         if (a.data.projectile && !a.fired && p > 0.42) {
           a.fired = true;
           if (a.data.meteor) match.spawnMeteor(this);
+          else if (a.data.proj === 'fox') match.spawnFox(this);
           else if (this.projType === 'rock') match.spawnRock(this);
           else if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
         }
@@ -1605,6 +1608,64 @@ class Cat {
   }
 }
 
+/* ---------- الثعلب المرمي (مهارة ١ بتاعة فوكس) ---------- */
+class FoxShot {
+  constructor(owner) {
+    this.owner = owner;
+    this.facing = owner.facing;
+    this.x = owner.x + owner.facing * 96;
+    this.y = owner.y - owner.bodyH * 0.86;
+    this.vx = owner.facing * 700;
+    this.t = 0;
+    this.dead = false;
+    this.hit = false;
+    this.spin = 0;
+    this.life = 1.6;
+  }
+  update(dt, opp, match) {
+    this.t += dt;
+    this.x += this.vx * dt;
+    this.y += Math.sin(this.t * 9) * 26 * dt;
+    this.spin = Math.sin(this.t * 12) * 0.10;
+    if (!this.hit) {
+      const box = { x: this.x - 52, y: this.y - 62, w: 104, h: 90 };
+      if (opp && rectHit(box, opp.hurtbox())) {
+        this.hit = true;
+        const facingThem = (opp.facing > 0 && this.x > opp.x) || (opp.facing < 0 && this.x < opp.x);
+        const didBlock = opp.blocking && opp.onGround && facingThem;
+        const dmg = opp.takeHit({ dmg: 14, hitstun: 0.38, knock: 300, launch: 0, meter: 0 }, this.owner, didBlock);
+        this.owner.meter = clamp(this.owner.meter + 12, 0, 100);
+        if (!didBlock) { this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 14 }, dmg, box, true); }
+        else match.onBlock(this.owner, opp, box);
+        spawnRing(this.x, this.y, '255,140,60', 9, 70, 0.25);
+        this.dead = true;
+      }
+    }
+    if (this.x < -90 || this.x > VW + 90 || this.t > this.life) this.dead = true;
+  }
+  draw(ctx) {
+    const cf = ASSETS.frames && ASSETS.frames.cats && ASSETS.frames.cats.foxthrown;
+    if (!cf) return;
+    const fr = cf.frames[0];
+    const targetH = (ASSETS.maxH || 186) * S * 0.38;   // ثعلب صغير واضح في الهوا (أكبر من القطة شوية)
+    const sc = targetH / fr.h;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    if (this.facing < 0) ctx.scale(-1, 1);
+    ctx.rotate(this.spin);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,150,70,.40)'; ctx.lineWidth = 3;
+    for (let i = 1; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(this.x - this.facing * i * 26, this.y - 34 + i * 5);
+      ctx.lineTo(this.x - this.facing * (i * 26 + 16), this.y - 34 + i * 5);
+      ctx.stroke();
+    }
+  }
+}
+
 /* ---------- حجر داكي (بروجيكتايل بقوس) ---------- */
 class Rock {
   constructor(owner) {
@@ -1983,6 +2044,7 @@ class Match {
   }
 
   spawnCat(f) { this.cats.push(new Cat(f)); }
+  spawnFox(f) { this.cats.push(new FoxShot(f)); }
   spawnCode(f) { this.cats.push(new CodeShot(f)); }
   spawnRock(f) { this.cats.push(new Rock(f)); }
   spawnMeteor(f) {

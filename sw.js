@@ -1,5 +1,5 @@
 /* Service worker: اللعبة تتحمل كاملة بعد أول زيارة و تشتغل من غير نت */
-const CACHE = 'nanaa-fight-v42';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
+const CACHE = 'nanaa-fight-v43';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
 const ASSETS = [
 "assets/audio/intro-nanaa.mp3",
 "assets/audio/voices/ahmed-combo.mp3",
@@ -438,6 +438,9 @@ const ASSETS = [
 "assets/frames/fox/special1/2.webp",
 "assets/frames/fox/special1/3.webp",
 "assets/frames/fox/special2/0.webp",
+"assets/frames/fox/special1throw/0.webp",
+"assets/frames/fox/special1throw/1.webp",
+"assets/frames/cats/foxthrown/0.webp",
 "assets/frames/fox/special2/1.webp",
 "assets/frames/fox/special2/2.webp",
 "assets/frames/fox/special2/3.webp",
