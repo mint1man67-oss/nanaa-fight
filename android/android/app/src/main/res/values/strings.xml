@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">أحا فايت</string>
+    <string name="title_activity_main">أحا فايت</string>
+    <string name="package_name">com.nanaa.fight</string>
+    <string name="custom_url_scheme">com.nanaa.fight</string>
+</resources>
