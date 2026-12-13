@@ -282,13 +282,13 @@ async function loadAssets(onProgress) {
 
 const ATK = {
   // cd = وقفة إجبارية بعد الحركة (وزن الضرب). heavy = ليها أولوية على الضربات العادية
-  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.25, 0.50], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'], cd: 0.26 },
-  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.25, 0.50], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'], cd: 0.30 },
-  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.50, 0.75], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.52 },
-  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.50, 0.75], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.50 },
+  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.25, 0.50], hitstun: 0.24, blockstun: 0.13, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'], cd: 0.26 },
+  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.25, 0.50], hitstun: 0.26, blockstun: 0.13, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'], cd: 0.30 },
+  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.238, 0.405], hitstun: 0.40, blockstun: 0.19, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.52 },
+  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.286, 0.429], hitstun: 0.42, blockstun: 0.20, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.50 },
   special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true, heavy: true, cd: 0.50 },   // نعنع بس (catthrow)
-  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.50, 0.75], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },                      // مهارة ٢ لأي شخصية تانية
-  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.50, 0.75], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 }
+  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.298, 0.447], hitstun: 0.42, blockstun: 0.20, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },                      // مهارة ٢ لأي شخصية تانية
+  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.364, 0.545], hitstun: 0.75, blockstun: 0.30, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 }
 };
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
@@ -405,6 +405,26 @@ class Fighter {
   setCar(t) { if (this.frames && this.frames.hitcar) { this.carT = t; this.carDur = t; this.vx = 0; } }
 
   draw(ctx, alpha = 1) {
+    if (this.hidden) return;                 // جوه المراية: مش بيتـرسم
+    // فريمات المراية: سحب (mirror-in) أو طلوع (mirror-out)
+    if (this.mirrorPhase && this.frames) {
+      const set = this.frames['mirror-' + this.mirrorPhase];
+      if (set && set.frames.length) {
+        const idx = (this.mirrorT || 0) < 0.5 ? 0 : 1;
+        const fr = set.frames[Math.min(idx, set.frames.length - 1)];
+        if (fr) {
+          ctx.save();
+          ctx.globalAlpha *= alpha;
+          ctx.translate(this.x, this.y);
+          ctx.imageSmoothingEnabled = false;
+          ctx.scale(this.facing < 0 ? -S : S, S);
+          const sc = set.scale || 1;
+          ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
+          ctx.restore();
+          return;
+        }
+      }
+    }
     // متخبوط من العربية: فريمات hitcar (٠ = لحظة الخبطة، ١ = متطير في الهوا)
     if (this.carT > 0 && this.frames && this.frames.hitcar) {
       const set = this.frames.hitcar;
@@ -547,7 +567,7 @@ class Fighter {
     this.meter = clamp(this.meter + (blocked ? 3 : 6), 0, 100);
     attacker.meter = clamp(attacker.meter + a.meter, 0, 100);
     if (blocked) {
-      this.blockHold = 0.2;
+      this.blockHold = Math.max(this.blockHold || 0, a.blockstun || 0.13);   // blockstun: اللي اتصد يقدر يرد بعد الضربة التقيلة
       this.vx = attacker.facing * 110;
       SFX.play('block');
       return dmg;
@@ -1360,12 +1380,43 @@ class Match {
           }
         }
       } else if (sc.kind === 'mirror') {
-        if (!sc.hit && k > 0.35) {
+        const o = sc.target;
+        if (!o) continue;
+        if (sc.mirrorX == null) { sc.mirrorX = o.x + (sc.owner.facing > 0 ? 150 : -150); sc.startX = o.x; }
+        if (k < 0.22) {
+          // ١) السحب: بيتزحلق ناحية المراية و هو مرمي لورا
+          o.mirrorPhase = 'in'; o.mirrorT = k / 0.22;
+          o.vx = 0; o.state = 'hit';
+          o.x = lerp(sc.startX, sc.mirrorX, k / 0.22);
+        } else if (k < 0.45) {
+          // ٢) الاختفاء جوه المراية
+          o.mirrorPhase = 'in'; o.mirrorT = 1;
+          o.x = sc.mirrorX;
+          if (!sc.vanished) { sc.vanished = true; o.hidden = true; this.shake = 14; this.shakeT = 0.25;
+            spawnRing(sc.mirrorX, o.y - o.bodyH * 0.5, '190,120,255', 10, 170, 0.4); }
+        } else if (!sc.hit) {
+          // ٣) طلوع من الناحية التانية (خلف أحمد) + الخبطة
           sc.hit = true;
-          const o = sc.target;
-          if (o && o.state !== 'ko') o.setDown(1.7);
+          o.hidden = false;
+          o.mirrorPhase = 'out'; o.mirrorT = 0;
+          o.x = sc.owner.x - sc.owner.facing * 150;
+          o.facing = sc.owner.facing > 0 ? -1 : 1;
+          if (o.state !== 'ko') {
+            o.takeHit({ dmg: ATK.ultimate.dmg, hitstun: 0.75, knock: 470, launch: 380, meter: 0, ult: true }, sc.owner, false);
+            o.setDown(1.9);
+          }
+          this.shake = 20; this.shakeT = 0.3;
+          spawnSparks(o.x, o.y - o.bodyH * 0.6, sc.owner.facing, 24, '190,120,255');
+          spawnRing(o.x, o.y - o.bodyH * 0.5, '190,120,255', 12, 190, 0.4);
+        } else {
+          // ٤) استقر في القرفصا و بعدها الوقعة
+          o.mirrorPhase = 'out'; o.mirrorT = Math.min(1, (k - 0.45) / 0.2);
+          if (k > 0.68 && o.mirrorPhase) { o.mirrorPhase = null; }
         }
       }
+    }
+    for (const sc of this.scenes) {
+      if (sc.kind === 'mirror' && sc.t >= sc.dur - 0.02 && sc.target) { sc.target.mirrorPhase = null; sc.target.hidden = false; }
     }
     this.scenes = this.scenes.filter(sc => sc.t < sc.dur);
   }
@@ -1395,7 +1446,7 @@ class Match {
         const im = k < 0.55 ? PROPS.mirror[0] : (PROPS.mirror[1] || PROPS.mirror[0]);
         if (!im) continue;
         const h = 300, w = h * im.width / im.height;
-        const bx = (o ? o.x : f.x) + (f.facing > 0 ? 150 : -150);
+        const bx = (sc.mirrorX != null) ? sc.mirrorX : (o ? o.x : f.x) + (f.facing > 0 ? 150 : -150);   // المراية ثابتة في مكانها
         if (!front) {
           ctx.save();
           ctx.globalAlpha = k > 0.94 ? clamp((1 - k) / 0.06, 0, 1) : 1;
