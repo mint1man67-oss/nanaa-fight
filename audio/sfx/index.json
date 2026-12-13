@@ -20,69 +20,177 @@
   "round",
   "win"
  ],
- "voice-nanaa-select": "assets/audio/voices/nanaa-select.mp3",
+ "voice-nanaa-select": [
+  "assets/audio/voices/nanaa-select.mp3",
+  "assets/audio/voices/voice-nanaa-select-v2.mp3",
+  "assets/audio/voices/voice-nanaa-select-v3.mp3"
+ ],
  "voice-nanaa-hit": [
   "assets/audio/voices/nanaa-hit.mp3",
   "assets/audio/voices/nanaa-hit2.mp3"
  ],
- "voice-nanaa-win": "assets/audio/voices/nanaa-win.mp3",
- "voice-ahmed-select": "assets/audio/voices/ahmed-select.mp3",
+ "voice-nanaa-win": [
+  "assets/audio/voices/nanaa-win.mp3",
+  "assets/audio/voices/voice-nanaa-win-v2.mp3",
+  "assets/audio/voices/voice-nanaa-win-v3.mp3"
+ ],
+ "voice-ahmed-select": [
+  "assets/audio/voices/ahmed-select.mp3",
+  "assets/audio/voices/voice-ahmed-select-v2.mp3",
+  "assets/audio/voices/voice-ahmed-select-v3.mp3"
+ ],
  "voice-ahmed-hit": [
   "assets/audio/voices/ahmed-hit.mp3",
   "assets/audio/voices/ahmed-hit2.mp3"
  ],
- "voice-ahmed-win": "assets/audio/voices/ahmed-win.mp3",
- "voice-fox-select": "assets/audio/voices/fox-select.mp3",
+ "voice-ahmed-win": [
+  "assets/audio/voices/ahmed-win.mp3",
+  "assets/audio/voices/voice-ahmed-win-v2.mp3",
+  "assets/audio/voices/voice-ahmed-win-v3.mp3"
+ ],
+ "voice-fox-select": [
+  "assets/audio/voices/fox-select.mp3",
+  "assets/audio/voices/voice-fox-select-v2.mp3",
+  "assets/audio/voices/voice-fox-select-v3.mp3"
+ ],
  "voice-fox-hit": [
   "assets/audio/voices/fox-hit.mp3",
   "assets/audio/voices/fox-hit2.mp3"
  ],
- "voice-fox-win": "assets/audio/voices/fox-win.mp3",
- "voice-livo-select": "assets/audio/voices/livo-select.mp3",
+ "voice-fox-win": [
+  "assets/audio/voices/fox-win.mp3",
+  "assets/audio/voices/voice-fox-win-v2.mp3",
+  "assets/audio/voices/voice-fox-win-v3.mp3"
+ ],
+ "voice-livo-select": [
+  "assets/audio/voices/livo-select.mp3",
+  "assets/audio/voices/voice-livo-select-v2.mp3",
+  "assets/audio/voices/voice-livo-select-v3.mp3"
+ ],
  "voice-livo-hit": [
   "assets/audio/voices/livo-hit.mp3",
   "assets/audio/voices/livo-hit2.mp3"
  ],
- "voice-livo-win": "assets/audio/voices/livo-win.mp3",
- "voice-mr-ali-select": "assets/audio/voices/mr-ali-select.mp3",
+ "voice-livo-win": [
+  "assets/audio/voices/livo-win.mp3",
+  "assets/audio/voices/voice-livo-win-v2.mp3",
+  "assets/audio/voices/voice-livo-win-v3.mp3"
+ ],
+ "voice-mr-ali-select": [
+  "assets/audio/voices/mr-ali-select.mp3",
+  "assets/audio/voices/voice-mr-ali-select-v2.mp3",
+  "assets/audio/voices/voice-mr-ali-select-v3.mp3"
+ ],
  "voice-mr-ali-hit": [
   "assets/audio/voices/mr-ali-hit.mp3",
   "assets/audio/voices/mr-ali-hit2.mp3"
  ],
- "voice-mr-ali-win": "assets/audio/voices/mr-ali-win.mp3",
- "voice-roma-select": "assets/audio/voices/roma-select.mp3",
+ "voice-mr-ali-win": [
+  "assets/audio/voices/mr-ali-win.mp3",
+  "assets/audio/voices/voice-mr-ali-win-v2.mp3",
+  "assets/audio/voices/voice-mr-ali-win-v3.mp3"
+ ],
+ "voice-roma-select": [
+  "assets/audio/voices/roma-select.mp3",
+  "assets/audio/voices/voice-roma-select-v2.mp3",
+  "assets/audio/voices/voice-roma-select-v3.mp3"
+ ],
  "voice-roma-hit": [
   "assets/audio/voices/roma-hit.mp3",
   "assets/audio/voices/roma-hit2.mp3"
  ],
- "voice-roma-win": "assets/audio/voices/roma-win.mp3",
- "voice-saiko-select": "assets/audio/voices/saiko-select.mp3",
+ "voice-roma-win": [
+  "assets/audio/voices/roma-win.mp3",
+  "assets/audio/voices/voice-roma-win-v2.mp3",
+  "assets/audio/voices/voice-roma-win-v3.mp3"
+ ],
+ "voice-saiko-select": [
+  "assets/audio/voices/saiko-select.mp3",
+  "assets/audio/voices/voice-saiko-select-v2.mp3",
+  "assets/audio/voices/voice-saiko-select-v3.mp3"
+ ],
  "voice-saiko-hit": [
   "assets/audio/voices/saiko-hit.mp3",
   "assets/audio/voices/saiko-hit2.mp3"
  ],
- "voice-saiko-win": "assets/audio/voices/saiko-win.mp3",
- "voice-seif-select": "assets/audio/voices/seif-select.mp3",
+ "voice-saiko-win": [
+  "assets/audio/voices/saiko-win.mp3",
+  "assets/audio/voices/voice-saiko-win-v2.mp3",
+  "assets/audio/voices/voice-saiko-win-v3.mp3"
+ ],
+ "voice-seif-select": [
+  "assets/audio/voices/seif-select.mp3",
+  "assets/audio/voices/voice-seif-select-v2.mp3",
+  "assets/audio/voices/voice-seif-select-v3.mp3"
+ ],
  "voice-seif-hit": [
   "assets/audio/voices/seif-hit.mp3",
   "assets/audio/voices/seif-hit2.mp3"
  ],
- "voice-seif-win": "assets/audio/voices/seif-win.mp3",
- "voice-ziad-select": "assets/audio/voices/ziad-select.mp3",
+ "voice-seif-win": [
+  "assets/audio/voices/seif-win.mp3",
+  "assets/audio/voices/voice-seif-win-v2.mp3",
+  "assets/audio/voices/voice-seif-win-v3.mp3"
+ ],
+ "voice-ziad-select": [
+  "assets/audio/voices/ziad-select.mp3",
+  "assets/audio/voices/voice-ziad-select-v2.mp3",
+  "assets/audio/voices/voice-ziad-select-v3.mp3"
+ ],
  "voice-ziad-hit": [
   "assets/audio/voices/ziad-hit.mp3",
   "assets/audio/voices/ziad-hit2.mp3"
  ],
- "voice-ziad-win": "assets/audio/voices/ziad-win.mp3",
- "voice-nanaa-ult": "assets/audio/voices/nanaa-ult.mp3",
- "voice-ahmed-ult": "assets/audio/voices/ahmed-ult.mp3",
- "voice-fox-ult": "assets/audio/voices/fox-ult.mp3",
- "voice-livo-ult": "assets/audio/voices/livo-ult.mp3",
- "voice-mr-ali-ult": "assets/audio/voices/mr-ali-ult.mp3",
- "voice-roma-ult": "assets/audio/voices/roma-ult.mp3",
- "voice-saiko-ult": "assets/audio/voices/saiko-ult.mp3",
- "voice-seif-ult": "assets/audio/voices/seif-ult.mp3",
- "voice-ziad-ult": "assets/audio/voices/ziad-ult.mp3",
+ "voice-ziad-win": [
+  "assets/audio/voices/ziad-win.mp3",
+  "assets/audio/voices/voice-ziad-win-v2.mp3",
+  "assets/audio/voices/voice-ziad-win-v3.mp3"
+ ],
+ "voice-nanaa-ult": [
+  "assets/audio/voices/nanaa-ult.mp3",
+  "assets/audio/voices/voice-nanaa-ult-v2.mp3",
+  "assets/audio/voices/voice-nanaa-ult-v3.mp3"
+ ],
+ "voice-ahmed-ult": [
+  "assets/audio/voices/ahmed-ult.mp3",
+  "assets/audio/voices/voice-ahmed-ult-v2.mp3",
+  "assets/audio/voices/voice-ahmed-ult-v3.mp3"
+ ],
+ "voice-fox-ult": [
+  "assets/audio/voices/fox-ult.mp3",
+  "assets/audio/voices/voice-fox-ult-v2.mp3",
+  "assets/audio/voices/voice-fox-ult-v3.mp3"
+ ],
+ "voice-livo-ult": [
+  "assets/audio/voices/livo-ult.mp3",
+  "assets/audio/voices/voice-livo-ult-v2.mp3",
+  "assets/audio/voices/voice-livo-ult-v3.mp3"
+ ],
+ "voice-mr-ali-ult": [
+  "assets/audio/voices/mr-ali-ult.mp3",
+  "assets/audio/voices/voice-mr-ali-ult-v2.mp3",
+  "assets/audio/voices/voice-mr-ali-ult-v3.mp3"
+ ],
+ "voice-roma-ult": [
+  "assets/audio/voices/roma-ult.mp3",
+  "assets/audio/voices/voice-roma-ult-v2.mp3",
+  "assets/audio/voices/voice-roma-ult-v3.mp3"
+ ],
+ "voice-saiko-ult": [
+  "assets/audio/voices/saiko-ult.mp3",
+  "assets/audio/voices/voice-saiko-ult-v2.mp3",
+  "assets/audio/voices/voice-saiko-ult-v3.mp3"
+ ],
+ "voice-seif-ult": [
+  "assets/audio/voices/seif-ult.mp3",
+  "assets/audio/voices/voice-seif-ult-v2.mp3",
+  "assets/audio/voices/voice-seif-ult-v3.mp3"
+ ],
+ "voice-ziad-ult": [
+  "assets/audio/voices/ziad-ult.mp3",
+  "assets/audio/voices/voice-ziad-ult-v2.mp3",
+  "assets/audio/voices/voice-ziad-ult-v3.mp3"
+ ],
  "voice-nanaa-dmg": "assets/audio/voices/nanaa-dmg.mp3",
  "voice-ahmed-dmg": "assets/audio/voices/ahmed-dmg.mp3",
  "voice-fox-dmg": "assets/audio/voices/fox-dmg.mp3",
@@ -92,12 +200,24 @@
  "voice-saiko-dmg": "assets/audio/voices/saiko-dmg.mp3",
  "voice-seif-dmg": "assets/audio/voices/seif-dmg.mp3",
  "voice-ziad-dmg": "assets/audio/voices/ziad-dmg.mp3",
- "voice-nanaa-small-select": "assets/audio/voices/nanaa-small-select.mp3",
+ "voice-nanaa-small-select": [
+  "assets/audio/voices/nanaa-small-select.mp3",
+  "assets/audio/voices/voice-nanaa-small-select-v2.mp3",
+  "assets/audio/voices/voice-nanaa-small-select-v3.mp3"
+ ],
  "voice-nanaa-small-hit": [
   "assets/audio/voices/nanaa-small-hit.mp3"
  ],
- "voice-nanaa-small-win": "assets/audio/voices/nanaa-small-win.mp3",
- "voice-nanaa-small-ult": "assets/audio/voices/nanaa-small-ult.mp3",
+ "voice-nanaa-small-win": [
+  "assets/audio/voices/nanaa-small-win.mp3",
+  "assets/audio/voices/voice-nanaa-small-win-v2.mp3",
+  "assets/audio/voices/voice-nanaa-small-win-v3.mp3"
+ ],
+ "voice-nanaa-small-ult": [
+  "assets/audio/voices/nanaa-small-ult.mp3",
+  "assets/audio/voices/voice-nanaa-small-ult-v2.mp3",
+  "assets/audio/voices/voice-nanaa-small-ult-v3.mp3"
+ ],
  "voice-nanaa-small-dmg": "assets/audio/voices/nanaa-small-dmg.mp3",
  "voice-ahmed-combo": "assets/audio/voices/ahmed-combo.mp3",
  "voice-ahmed-intro": "assets/audio/voices/ahmed-intro.mp3",
@@ -121,27 +241,63 @@
  "voice-ziad-intro": "assets/audio/voices/ziad-intro.mp3",
  "voice-ziad-mohamed-combo": "assets/audio/voices/ziad-mohamed-combo.mp3",
  "voice-ziad-mohamed-intro": "assets/audio/voices/ziad-mohamed-intro.mp3",
- "voice-faris-ult": "assets/audio/voices/voice-faris-ult.mp3",
+ "voice-faris-ult": [
+  "assets/audio/voices/voice-faris-ult.mp3",
+  "assets/audio/voices/voice-faris-ult-v2.mp3",
+  "assets/audio/voices/voice-faris-ult-v3.mp3"
+ ],
  "voice-faris-hit": [
   "assets/audio/voices/voice-faris-hit.mp3",
   "assets/audio/voices/voice-faris-hit2.mp3"
  ],
- "voice-faris-win": "assets/audio/voices/voice-faris-win.mp3",
+ "voice-faris-win": [
+  "assets/audio/voices/voice-faris-win.mp3",
+  "assets/audio/voices/voice-faris-win-v2.mp3",
+  "assets/audio/voices/voice-faris-win-v3.mp3"
+ ],
  "voice-faris-dmg": "assets/audio/voices/voice-faris-dmg.mp3",
- "voice-faris-select": "assets/audio/voices/voice-faris-select.mp3",
+ "voice-faris-select": [
+  "assets/audio/voices/voice-faris-select.mp3",
+  "assets/audio/voices/voice-faris-select-v2.mp3",
+  "assets/audio/voices/voice-faris-select-v3.mp3"
+ ],
  "voice-faris-hit2": "assets/audio/voices/voice-faris-hit2.mp3",
- "voice-ziad-mohamed-select": "assets/audio/voices/ziad-mohamed-select.mp3",
+ "voice-ziad-mohamed-select": [
+  "assets/audio/voices/ziad-mohamed-select.mp3",
+  "assets/audio/voices/voice-ziad-mohamed-select-v2.mp3",
+  "assets/audio/voices/voice-ziad-mohamed-select-v3.mp3"
+ ],
  "voice-ziad-mohamed-hit": "assets/audio/voices/ziad-mohamed-hit.mp3",
  "voice-ziad-mohamed-dmg": "assets/audio/voices/ziad-mohamed-dmg.mp3",
- "voice-ziad-mohamed-win": "assets/audio/voices/ziad-mohamed-win.mp3",
- "voice-ziad-mohamed-ult": "assets/audio/voices/ziad-mohamed-ult.mp3",
+ "voice-ziad-mohamed-win": [
+  "assets/audio/voices/ziad-mohamed-win.mp3",
+  "assets/audio/voices/voice-ziad-mohamed-win-v2.mp3",
+  "assets/audio/voices/voice-ziad-mohamed-win-v3.mp3"
+ ],
+ "voice-ziad-mohamed-ult": [
+  "assets/audio/voices/ziad-mohamed-ult.mp3",
+  "assets/audio/voices/voice-ziad-mohamed-ult-v2.mp3",
+  "assets/audio/voices/voice-ziad-mohamed-ult-v3.mp3"
+ ],
  "voice-faris-intro": "assets/audio/voices/voice-faris-intro.mp3",
  "voice-faris-combo": "assets/audio/voices/voice-faris-combo.mp3",
- "voice-daki-select": "assets/audio/voices/daki-select.mp3",
+ "voice-daki-select": [
+  "assets/audio/voices/daki-select.mp3",
+  "assets/audio/voices/voice-daki-select-v2.mp3",
+  "assets/audio/voices/voice-daki-select-v3.mp3"
+ ],
  "voice-daki-hit": "assets/audio/voices/daki-hit.mp3",
  "voice-daki-dmg": "assets/audio/voices/daki-dmg.mp3",
- "voice-daki-win": "assets/audio/voices/daki-win.mp3",
- "voice-daki-ult": "assets/audio/voices/daki-ult.mp3",
+ "voice-daki-win": [
+  "assets/audio/voices/daki-win.mp3",
+  "assets/audio/voices/voice-daki-win-v2.mp3",
+  "assets/audio/voices/voice-daki-win-v3.mp3"
+ ],
+ "voice-daki-ult": [
+  "assets/audio/voices/daki-ult.mp3",
+  "assets/audio/voices/voice-daki-ult-v2.mp3",
+  "assets/audio/voices/voice-daki-ult-v3.mp3"
+ ],
  "voice-daki-intro": "assets/audio/voices/daki-intro.mp3",
  "voice-daki-combo": "assets/audio/voices/daki-combo.mp3"
 }
