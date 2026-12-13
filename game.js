@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v8';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v9';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -850,7 +850,9 @@ async function loadFXSheets() {
       const imgs = await Promise.all(def.frames.map(src => new Promise(r => {
         const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/fx/' + src;
       })));
-      FXS[key] = imgs.filter(Boolean);
+      const loaded = imgs.filter(Boolean);
+      // مفيش رسم غير لما كل فريمات المؤثر تتحمّل — مجموعة ناقصة بتطلع مربعات ملهاش معنى
+      FXS[key] = loaded.length === def.frames.length ? loaded : [];
       FXS[key].fps = def.fps || 12;
       FXS[key].canvas = def.canvas || 192;
     }
@@ -1742,15 +1744,16 @@ class Match {
     if (attacker.id === 'faris' && FXS.faris && FXS.faris.length) {   // بصمة فارس: القوس الفضي
       spawnHitFx('faris', cx, cy, data.ult ? 260 : 190);
     }
-    const tier = data.ult ? 'sparkUlt' : (data.heavy ? 'sparkHeavy' : 'sparkLight');
+    const dragon = attacker.id === 'ziad-mohamed' && data.ult;   // وقفة تنين: الدوامة هي المؤثر
+    const tier = dragon ? null : (data.ult ? 'sparkUlt' : (data.heavy ? 'sparkHeavy' : 'sparkLight'));
     const size = data.ult ? 300 : (data.heavy ? 215 : 160);
-    if (!spawnHitFx(tier, cx, cy, size)) spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
-    spawnSparks(cx, cy, attacker.facing, data.ult ? 10 : 5, data.ult ? '255,120,60' : '255,209,102');
+    if (!dragon && !spawnHitFx(tier, cx, cy, size)) spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
+    if (!dragon) spawnSparks(cx, cy, attacker.facing, data.ult ? 10 : 5, data.ult ? '255,120,60' : '255,209,102');
     spawnRing(cx, cy, data.ult ? '255,140,60' : '255,209,102', 8, data.ult ? 190 : 100, data.ult ? 0.45 : 0.28);
     if (attacker.id === 'ziad-mohamed' && data.ult) {   // وقفة تنين: دوامة الريح الخضرا + موجة صدمة
       spawnHitFx('ziadWind', cx, cy, 300);              // مرة واحدة لكل ضربة
       spawnRing(cx, cy, '255,70,150', 20, 320, 0.55);
-      spawnSparks(cx, cy, attacker.facing, 22, '255,90,160');
+      spawnSparks(cx, cy, attacker.facing, 12, '120,255,170');   // شرارات خضرا من نفس الدوامة
       this.shake = 30; this.shakeT = 0.36;
       this.announce('وقفة تنين!', 0.85);   // نص HTML عشان العربي يبان مظبوط
     }
