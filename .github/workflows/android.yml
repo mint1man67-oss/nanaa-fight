@@ -1,0 +1,57 @@
+name: android-apk
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'apk-*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Copy the web build into the app
+        run: |
+          rm -rf android/www
+          mkdir -p android/www
+          rsync -a \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude 'android' \
+            --exclude 'node_modules' \
+            ./ android/www/
+
+      - name: Install capacitor
+        working-directory: android
+        run: npm install --no-audit --no-fund
+
+      - name: Sync android project
+        working-directory: android
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/android/app/build/outputs/apk/debug/app-debug.apk nanaa-fight.apk
+          gh release upload v35 nanaa-fight.apk --clobber
