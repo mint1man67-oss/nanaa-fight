@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v29';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v30';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -30,27 +30,46 @@ const SFX = {
   enabled: true, volume: 0.8,
 
   boot() {
-    if (this.ctx) return this.ctx;
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) { } }
+      return this.ctx;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.enabled ? this.volume : 0;
     this.master.connect(this.ctx.destination);
+    // الصوت بيبدأ بعد أول لمسة من المستخدم: ساعتها بنحمّل الملفات (قبل كده المتصفح مش هيسمح)
+    if (!this.ready) this.loadManifest();
+    else this.preloadAll();
     return this.ctx;
   },
 
   /* ملفات المؤثرات بتتحط في audio/sfx/ و تتسجل في audio/sfx/index.json
      أي اسم مش موجود بيتشغل بصوت مصنوع في الكود، فمفيش حاجة بتقع. */
   async loadManifest() {
-    if (window.__INLINE) { this.ready = true; return; }
-    try {
-      const r = await fetch('audio/sfx/index.json', { cache: 'no-cache' });
-      if (r.ok) this.manifest = await r.json();
-    } catch (e) { this.manifest = {}; }
-    this.ready = true;
-    // حمّل اللي موجود في الخلفية. القيمة ممكن تكون ملف واحد أو مصفوفة ملفات
-    // (أكتر من جملة لنفس الحدث) و ساعتها اللعبة بتختار واحدة عشوائي كل مرة.
+    if (this._manifestPromise) return this._manifestPromise;
+    this._manifestPromise = (async () => {
+      try {
+        const inline = window.__INLINE && window.__INLINE.sfx;
+        if (inline) this.manifest = inline;
+        else {
+          const r = await fetch('audio/sfx/index.json', { cache: 'no-cache' });
+          this.manifest = r.ok ? await r.json() : {};
+        }
+      } catch (e) { this.manifest = {}; console.warn('[sfx] manifest failed', e && e.message); }
+      this.ready = true;
+      this.preloadAll();
+    })();
+    return this._manifestPromise;
+  },
+
+  // تحميل كل الملفات المسجلة. محتاج AudioContext موجود (بيتعمل بعد أول لمسة).
+  preloadAll() {
+    if (!this.ctx || !this.manifest) return;
+    if (this._preloadStarted) return;
+    this._preloadStarted = true;
     for (const [name, val] of Object.entries(this.manifest)) {
       if (name.startsWith('_')) continue;      // مفاتيح الشرح مش أصوات
       if (Array.isArray(val)) {
@@ -66,9 +85,15 @@ const SFX = {
   async preload(name, url) {
     if (!this.ctx || this.buffers[name]) return;
     try {
-      const buf = await fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject());
-      this.buffers[name] = await this.ctx.decodeAudioData(buf);
-    } catch (e) { /* مفيش ملف: هيشتغل الصوت المصنوع */ }
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('http ' + r.status);
+      const raw = await r.arrayBuffer();
+      this.buffers[name] = await this.ctx.decodeAudioData(raw);
+      this.loadedCount = (this.loadedCount || 0) + 1;
+    } catch (e) {
+      this.failedCount = (this.failedCount || 0) + 1;
+      console.warn('[sfx] failed', url, e && e.message);
+    }
   },
 
   setVolume(v) {
@@ -3144,6 +3169,15 @@ async function boot() {
   screens.fight.className = 'screen';
 
   MUSIC.init();
+  // المتصفح و الـWebView بيمنعوا الصوت قبل لمسة: أول لمسة بتفتح الـAudioContext
+  {
+    const unlock = () => {
+      try { SFX.boot(); if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume(); } catch (e) { }
+      try { MUSIC.play(UI.screen === 'fight' ? 'fight' : 'menu'); } catch (e) { }
+    };
+    ['pointerdown', 'touchstart', 'keydown', 'mousedown'].forEach(ev =>
+      window.addEventListener(ev, unlock, { passive: true }));
+  }
   // لو الصفحة دي متفتوحة من سيرفر الهوست (مش جوه تطبيق الأندرويد و مش على جيت هَب)
   // بنحاول نتصل كضيف. لو مفيش سيرفر، بنكمل لعب عادي من غير أي رسالة.
   (function netAutoGuest() {
