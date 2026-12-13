@@ -101,6 +101,26 @@
       </div>
     </section>
 
+    <!-- INTRO (أول تشغيل بس) -->
+    <section id="scr-intro" class="screen">
+      <div class="in-bg"></div>
+      <div class="in-tint"></div>
+      <div class="in-moon"></div>
+      <div class="in-cam">
+        <img class="in-char" src="assets/portraits/select/nanaa.webp" alt="نعنع">
+      </div>
+      <div class="in-rays"></div>
+      <canvas class="in-dust" id="inDust" width="1280" height="720"></canvas>
+      <div class="in-vig"></div>
+      <div class="in-lines" id="inLines"></div>
+      <div class="in-title" id="inTitle"><b>أحا فايت</b><i>قتال الشلة</i></div>
+      <button class="btn px in-skip" id="btnIntroSkip">تخطي ⏭</button>
+      <div class="in-start" id="inStart">
+        <button class="btn big px primary" id="btnIntroPlay">▶ ابدأ المقدمة</button>
+        <div class="in-hint">نعنع بيتكلم… افتح الصوت</div>
+      </div>
+    </section>
+
     <!-- MAIN MENU -->
     <section id="scr-menu" class="screen">
       <div class="menu-bg"></div>
@@ -247,6 +267,10 @@
           <div class="set-row">
             <label>اهتزاز الشاشة</label>
             <div class="seg pxseg" id="setShake"><button data-v="on">مفتوح</button><button data-v="off">مقفول</button></div>
+          </div>
+          <div class="set-row">
+            <label>المقدمة</label>
+            <button class="btn px" id="btnIntroAgain">شوف المقدمة تاني</button>
           </div>
         </div>
         <details class="set-fins">

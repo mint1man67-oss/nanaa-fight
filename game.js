@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v37';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v38';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -2792,6 +2792,160 @@ function saveSettings() {
 const UI = { mode: 'cpu', picks: [null, null], turn: 0, hover: null, screen: 'loading', tower: { level: 1, max: 8, active: false } };
 
 const screens = {};
+/* ==========================================================================
+   المقدمة السينمائية (أول تشغيل بس + زرار «شوف المقدمة تاني»)
+   ========================================================================== */
+const INTRO_KEY = 'nanaa-intro-seen';
+const INTRO_AUDIO = 'assets/audio/intro-nanaa.mp3';
+// كل سطر مع ميعاده في الصوت (ثواني) — الأوقات متقاسة من الصوت نفسه بالـsilence detection
+const INTRO_LINES = [
+  { t: 0.30,  text: 'أعزائي اللاعبين… و اللاعبات!' },
+  { t: 4.15,  text: 'أظن مفيش لاعبة هتلعب اللعبة دي… بس أقدم لكم:' },
+  { t: 9.10,  title: true },
+  { t: 11.05, text: 'هنا صحاب هيتقاتلوا بعض، و نشوف مين الأقوى…' },
+  { t: 15.00, text: 'اللي هو أنا. أكيد.' },
+  { t: 18.25, text: 'المهم! استمتعوا باللعب أظن. سلام.' }
+];
+const INTRO_TITLE_END = 10.75;     // اسم اللعبة يقعد لحد هنا و بعدها يكمل كلام
+const INTRO_END = 21.40;           // آخر الصوت: بعد «سلام» ندخل على شاشة الاختيار
+const INTRO = { playing: false, t0: 0, raf: 0, audio: null, from: 'boot', built: false, dust: [], dustRAF: 0 };
+
+function introSeen() {
+  try { return localStorage.getItem(INTRO_KEY) === '1'; } catch (e) { return false; }
+}
+function markIntroSeen() {
+  try { localStorage.setItem(INTRO_KEY, '1'); } catch (e) { }
+}
+
+function introBuild() {
+  if (INTRO.built) return;
+  const box = $('#inLines');
+  if (!box) return;
+  // سطر واحد بس في الشاشة: بنبدّل نصه، فمفيش أي فرصة لسطرين يركبوا فوق بعض
+  box.innerHTML = '<p class="in-line" id="inLine"></p>';
+  INTRO.lastLine = -1;
+  INTRO.audio = new Audio(INTRO_AUDIO);
+  INTRO.audio.preload = 'auto';
+  INTRO.built = true;
+}
+
+function introDust() {
+  const cv = $('#inDust');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  if (!INTRO.dust.length) {
+    for (let i = 0; i < 70; i++) INTRO.dust.push({
+      x: Math.random() * cv.width, y: Math.random() * cv.height,
+      r: 0.7 + Math.random() * 2.1, vx: -6 + Math.random() * 16, vy: -4 - Math.random() * 12,
+      a: 0.15 + Math.random() * 0.45, ph: Math.random() * 6.28
+    });
+  }
+  let last = performance.now();
+  const step = (now) => {
+    if (UI.screen !== 'intro') { INTRO.dustRAF = 0; return; }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const d of INTRO.dust) {
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      if (d.y < -10) { d.y = cv.height + 8; d.x = Math.random() * cv.width; }
+      if (d.x < -10) d.x = cv.width + 8;
+      const tw = 0.65 + 0.35 * Math.sin(now / 700 + d.ph);
+      ctx.fillStyle = `rgba(255,236,200,${(d.a * tw).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill();
+    }
+    INTRO.dustRAF = requestAnimationFrame(step);
+  };
+  if (!INTRO.dustRAF) INTRO.dustRAF = requestAnimationFrame(step);
+}
+
+function showIntro(opts) {
+  opts = opts || {};
+  introBuild();
+  INTRO.from = opts.from || 'boot';
+  INTRO.playing = false;
+  cancelAnimationFrame(INTRO.raf);
+  const scr = $('#scr-intro');
+  scr.classList.remove('fadeout');
+  const l0 = $('#inLine'); if (l0) { l0.classList.remove('show'); l0.textContent = ''; }
+  INTRO.lastLine = -1;
+  $('#inTitle').classList.remove('show');
+  $('#inStart').classList.remove('hidden');
+  MUSIC.stop();
+  showScreen('intro');
+  introDust();
+  // نحاول نشغّل الصوت على طول (لو الصفحة خدت لمسة قبل كده) و إلا نظهر زرار «ابدأ»
+  introStart(true);
+}
+
+function introStart(silentTry) {
+  const a = INTRO.audio;
+  if (!a) return;
+  a.currentTime = 0;
+  const p = a.play();
+  const go = () => {
+    $('#inStart').classList.add('hidden');
+    INTRO.playing = true;
+    INTRO.t0 = performance.now();
+    cancelAnimationFrame(INTRO.raf);
+    INTRO.raf = requestAnimationFrame(introTick);
+  };
+  if (p && p.then) {
+    p.then(go).catch(() => {
+      if (!silentTry) go();          // مفيش صوت مسموح: نكمل بالصورة و النص بس
+      else $('#inStart').classList.remove('hidden');
+    });
+  } else go();
+}
+
+function introNow() {
+  const a = INTRO.audio;
+  if (a && INTRO.playing && !a.paused && a.currentTime > 0) return a.currentTime;
+  return (performance.now() - INTRO.t0) / 1000;
+}
+
+function introTick() {
+  if (UI.screen !== 'intro') return;
+  const t = introNow();
+  let active = -1;
+  INTRO_LINES.forEach((ln, i) => { if (t >= ln.t) active = i; });
+  const lineEl = $('#inLine');
+  if (lineEl && active !== INTRO.lastLine) {
+    INTRO.lastLine = active;
+    const ln = INTRO_LINES[active];
+    if (!ln || ln.title) { lineEl.classList.remove('show'); lineEl.textContent = ''; }
+    else {
+      lineEl.classList.remove('show');
+      lineEl.textContent = ln.text;
+      lineEl.classList.toggle('quote', active === 1 || active === 4);
+      void lineEl.offsetWidth;             // نعيد تشغيل الأنيميشن
+      lineEl.classList.add('show');
+    }
+  }
+  $('#inTitle').classList.toggle('show', active === 2 && t < INTRO_TITLE_END);
+  if (t >= INTRO_END) { introFinish(); return; }
+  INTRO.raf = requestAnimationFrame(introTick);
+}
+
+function introFinish() {
+  cancelAnimationFrame(INTRO.raf);
+  cancelAnimationFrame(INTRO.dustRAF);
+  INTRO.dustRAF = 0;
+  INTRO.playing = false;
+  if (INTRO.audio) { try { INTRO.audio.pause(); INTRO.audio.currentTime = 0; } catch (e) { } }
+  markIntroSeen();
+  const scr = $('#scr-intro');
+  scr.classList.add('fadeout');
+  const go = INTRO.from === 'settings' ? 'settings' : 'select';
+  setTimeout(() => {
+    scr.classList.remove('fadeout');
+    const l1 = $('#inLine'); if (l1) { l1.classList.remove('show'); l1.textContent = ''; }
+    INTRO.lastLine = -1;
+    $('#inTitle').classList.remove('show');
+    showScreen(go);
+    if (go === 'select') { UI.picks = [null, null]; UI.turn = 0; renderSelect(); }
+  }, 560);
+}
+
 function showScreen(name) {
   UI.screen = name;
   Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
@@ -3406,6 +3560,7 @@ async function boot() {
   applySettings();
 
   screens.loading = $('#scr-loading');
+  screens.intro = $('#scr-intro');
   screens.menu = $('#scr-menu');
   screens.select = $('#scr-select');
   screens.net = $('#scr-net');            // شاشة الهوت سبوت
@@ -3470,7 +3625,7 @@ async function boot() {
   }
   buildStagePicker();   // المراحل بقت محمّلة: ابني القايمة تاني
   buildMoveTable();
-  showScreen('menu');
+  if (introSeen()) showScreen('menu'); else showIntro({ from: 'boot' });   // أول تشغيل: المقدمة
   setTimeout(() => loadRestAssets(), 60);   // الباقي في الخلفية، مبيوقفش اللعب
   requestAnimationFrame(loop);
 
@@ -3518,6 +3673,9 @@ async function boot() {
   }
   $('#netRoleGuest').addEventListener('click', () => { SFX.play('confirm'); netChooseRole('guest'); });
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
+  $('#btnIntroPlay').addEventListener('click', () => { SFX.play('confirm'); introStart(false); });
+  $('#btnIntroSkip').addEventListener('click', () => { SFX.play('ui'); introFinish(); });
+  $('#btnIntroAgain').addEventListener('click', () => { SFX.play('ui'); showIntro({ from: 'settings' }); });
   $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });
   $$('[data-nav]').forEach(b => b.addEventListener('click', () => {
     SFX.play('ui');

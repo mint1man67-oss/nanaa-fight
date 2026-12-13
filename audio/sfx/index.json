@@ -136,5 +136,12 @@
  "voice-ziad-mohamed-win": "assets/audio/voices/ziad-mohamed-win.mp3",
  "voice-ziad-mohamed-ult": "assets/audio/voices/ziad-mohamed-ult.mp3",
  "voice-faris-intro": "assets/audio/voices/voice-faris-intro.mp3",
- "voice-faris-combo": "assets/audio/voices/voice-faris-combo.mp3"
+ "voice-faris-combo": "assets/audio/voices/voice-faris-combo.mp3",
+ "voice-daki-select": "assets/audio/voices/daki-select.mp3",
+ "voice-daki-hit": "assets/audio/voices/daki-hit.mp3",
+ "voice-daki-dmg": "assets/audio/voices/daki-dmg.mp3",
+ "voice-daki-win": "assets/audio/voices/daki-win.mp3",
+ "voice-daki-ult": "assets/audio/voices/daki-ult.mp3",
+ "voice-daki-intro": "assets/audio/voices/daki-intro.mp3",
+ "voice-daki-combo": "assets/audio/voices/daki-combo.mp3"
 }

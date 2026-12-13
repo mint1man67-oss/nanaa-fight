@@ -1,6 +1,7 @@
 /* Service worker: اللعبة تتحمل كاملة بعد أول زيارة و تشتغل من غير نت */
-const CACHE = 'nanaa-fight-v37';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
+const CACHE = 'nanaa-fight-v38';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
 const ASSETS = [
+"assets/audio/intro-nanaa.mp3",
 "assets/audio/voices/ahmed-combo.mp3",
 "assets/audio/voices/ahmed-dmg.mp3",
 "assets/audio/voices/ahmed-hit.mp3",
@@ -9,6 +10,13 @@ const ASSETS = [
 "assets/audio/voices/ahmed-select.mp3",
 "assets/audio/voices/ahmed-ult.mp3",
 "assets/audio/voices/ahmed-win.mp3",
+"assets/audio/voices/daki-combo.mp3",
+"assets/audio/voices/daki-dmg.mp3",
+"assets/audio/voices/daki-hit.mp3",
+"assets/audio/voices/daki-intro.mp3",
+"assets/audio/voices/daki-select.mp3",
+"assets/audio/voices/daki-ult.mp3",
+"assets/audio/voices/daki-win.mp3",
 "assets/audio/voices/fox-combo.mp3",
 "assets/audio/voices/fox-dmg.mp3",
 "assets/audio/voices/fox-hit.mp3",
