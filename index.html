@@ -60,10 +60,14 @@
     <!-- TOUCH CONTROLS -->
     <div id="touch" class="hidden">
       <div class="tpad left">
-        <button class="tbtn jump" data-act="up">▲</button>
+        <div class="tstick" id="tstick"><div class="tknob" id="tknob"></div></div>
+        <div class="tdpad hidden" id="tdpad">
+          <button class="tbtn dp up" data-act="up">▲</button>
+          <button class="tbtn dp left" data-act="left">◀</button>
+          <button class="tbtn dp right" data-act="right">▶</button>
+          <button class="tbtn dp down" data-act="down">▼</button>
+        </div>
         <button class="tbtn blk" data-act="down">دفاع</button>
-        <button class="tbtn dir" data-act="left">◀</button>
-        <button class="tbtn dir" data-act="right">▶</button>
       </div>
       <div class="tpad right">
         <button class="tbtn atk a1" data-act="light">لكمة</button>
@@ -250,6 +254,10 @@
           <div class="set-row">
             <label>وضع التحكم</label>
             <div class="seg pxseg" id="setControl"><button data-v="both">الاثنين</button><button data-v="touch">لمس بس</button><button data-v="keys">كيبورد بس</button></div>
+          </div>
+          <div class="set-row">
+            <label>الاتجاهات</label>
+            <div class="seg pxseg" id="setDpad"><button data-v="stick">جويستيك</button><button data-v="dpad">أزرار اتجاهات</button></div>
           </div>
           <div class="set-row">
             <label>جودة الرسم</label>

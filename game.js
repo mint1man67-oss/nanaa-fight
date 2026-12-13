@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v46';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v47';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -3002,7 +3002,7 @@ function netGuestTick(dt) {
    8) الواجهة و الحالة
    ========================================================================== */
 
-const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', control: 'both', quality: 'high', stage: 'random', };
+const SETTINGS = { sound: true, music: true, diff: 'normal', rounds: 3, shake: true, volume: 0.8, touch: 'auto', control: 'both', dpad: 'stick', quality: 'high', stage: 'random', };
 const SKEY = 'nanaa-fight-settings-v1';
 function loadSettings() {
   try {
@@ -3454,6 +3454,7 @@ function applyQuality() {
 function applySettings() {
   applyQuality();
   TOUCH = SETTINGS.control === 'touch' || (SETTINGS.control === 'both' && TOUCH_CAPABLE);
+  applyPadMode();
   if ($('#touch')) $('#touch').classList.toggle('hidden', !(UI.screen === 'fight' && TOUCH));
   SFX.setEnabled(SETTINGS.sound);
   SFX.setVolume(SETTINGS.volume);
@@ -3467,6 +3468,7 @@ function bindSettingsUI() {
   bindSeg('#setRounds', 'rounds', v => parseInt(v, 10));
   bindSeg('#setShake', 'shake', v => v === 'on');
   bindSeg('#setControl', 'control', v => v);
+  bindSeg('#setDpad', 'dpad', v => v);
   bindSeg('#setQuality', 'quality', v => v);
 
   buildStagePicker();
@@ -3548,6 +3550,45 @@ function confirmPick() {
   pickChar(UI.hover || UI.picks[UI.turn] || Object.keys(ASSETS.roster)[0]);
 }
 
+/* لمس: جويستيك أو أزرار اتجاهات — الاختيار من الإعدادات و بيتحفظ */
+function applyPadMode() {
+  const stick = $('#tstick'), dpad = $('#tdpad');
+  if (!stick || !dpad) return;
+  const useDpad = SETTINGS.dpad === 'dpad';
+  stick.classList.toggle('hidden', useDpad);
+  dpad.classList.toggle('hidden', !useDpad);
+  if (useDpad && window.__stickReset) window.__stickReset();
+}
+function bindStick() {
+  const stick = $('#tstick'), knob = $('#tknob');
+  if (!stick) return;
+  const f0 = () => (match && match.p1);
+  let last = { left: false, right: false, up: false, down: false };
+  const apply = (st) => {
+    const f = f0();
+    if (f) { f.input.left = st.left; f.input.right = st.right; f.input.up = st.up; f.input.down = st.down; }
+    if (match && match.net === 'guest') {
+      ['left', 'right'].forEach(k => { if (st[k] !== last[k]) netGuestInput(k, st[k]); });
+    }
+    last = st;
+  };
+  const reset = () => { if (knob) knob.style.transform = 'translate(0px,0px)'; apply({ left: false, right: false, up: false, down: false }); };
+  window.__stickReset = reset;
+  let active = null;
+  const move = (e) => {
+    if (active === null || e.pointerId !== active) return;
+    const r = stick.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = e.clientX - cx, dy = e.clientY - cy;
+    const R = r.width * 0.42, d = Math.hypot(dx, dy) || 1, k = Math.min(1, R / d);
+    if (knob) knob.style.transform = 'translate(' + (dx * k).toFixed(1) + 'px,' + (dy * k).toFixed(1) + 'px)';
+    const th = R * 0.42;
+    apply({ left: dx < -th, right: dx > th, up: dy < -th, down: dy > th });
+  };
+  stick.addEventListener('pointerdown', (e) => { e.preventDefault(); active = e.pointerId; stick.setPointerCapture(e.pointerId); move(e); });
+  stick.addEventListener('pointermove', move);
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => stick.addEventListener(ev, (e) => { if (e.pointerId === active) { active = null; reset(); } }));
+}
 /* لمس */
 function bindTouch() {
   if (!TOUCH) return;
@@ -3579,6 +3620,8 @@ function bindTouch() {
     btn.addEventListener('pointercancel', off);
     btn.addEventListener('pointerleave', off);
   });
+  bindStick();
+  applyPadMode();
 }
 
 /* ---------- بدء المباراة ---------- */

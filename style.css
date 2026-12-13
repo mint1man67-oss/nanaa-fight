@@ -429,3 +429,13 @@ body.portrait #rotatehint{display:none}
   #scr-intro .in-lines{height:42%}
   #scr-intro .in-line{bottom:16%}
 }
+
+#touch .tpad.left{position:relative;width:auto;height:100%;display:flex;align-items:flex-end;gap:clamp(8px,1.4vw,14px)}
+#touch .tstick{position:relative;width:clamp(112px,20vw,164px);height:clamp(112px,20vw,164px);border-radius:50%;background:rgba(22,8,34,.45);border:3px solid rgba(255,255,255,.22);box-shadow:0 0 0 2px rgba(0,0,0,.4) inset;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center}
+#touch .tknob{width:44%;height:44%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6fb0,#c0116a 70%);box-shadow:0 4px 0 rgba(0,0,0,.45);transition:transform .04s}
+#touch .tdpad{position:relative;width:clamp(124px,22vw,176px);height:clamp(124px,22vw,176px);pointer-events:none}
+#touch .tdpad .dp{position:absolute;width:44%;height:44%;font-size:clamp(12px,1.8vw,18px)}
+#touch .tdpad .up{left:28%;top:0}
+#touch .tdpad .down{left:28%;bottom:0}
+#touch .tdpad .left{left:0;top:28%}
+#touch .tdpad .right{right:0;top:28%}
