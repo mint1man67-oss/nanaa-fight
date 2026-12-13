@@ -268,3 +268,31 @@ body.portrait #rotatehint{display:none}
 @keyframes comboPop{0%{transform:scale(1.55) rotate(-4deg)}55%{transform:scale(.94) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
 
 #rotateover .btn{min-width:min(240px,60vw);margin-top:.4em}
+
+
+/* ---------- بار الدم بستايل MK ---------- */
+.hpbar{position:relative;height:clamp(18px,2.6vw,30px);border-style:solid;border-width:9px;
+  border-image:url('assets/ui/hpframe.png') 10 fill / 9px stretch;image-rendering:pixelated;border-radius:0;
+  background:#120a1c;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+.hp-ghost{position:absolute;inset:0;width:100%;background:linear-gradient(180deg,#ffb15c,#e0491f 60%,#8f1d12);
+  transition:width .45s ease-out .18s}
+.hp-fill{position:absolute;inset:0;width:100%;
+  background:linear-gradient(180deg,#b6ff9b 0%,#4ede63 38%,#17a83a 72%,#0c6f27 100%);
+  transition:width .12s linear}
+.hp-fill::after{content:'';position:absolute;left:0;right:0;top:0;height:38%;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+.p2bar .hp-fill{background:linear-gradient(180deg,#b6ff9b 0%,#4ede63 38%,#17a83a 72%,#0c6f27 100%)}
+.hpbar.low .hp-fill{background:linear-gradient(180deg,#ffd08a,#ff8a3d 40%,#d13a12 75%,#7d1a08)}
+.hpbar.hit{animation:hpShake .18s ease-out}
+@keyframes hpShake{0%{transform:translate(0,0)}25%{transform:translate(-3px,1px)}50%{transform:translate(3px,-1px)}75%{transform:translate(-2px,0)}100%{transform:translate(0,0)}}
+.hpbar.hit::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,.5);animation:hpFlash .18s ease-out}
+@keyframes hpFlash{from{opacity:.85}to{opacity:0}}
+.hpport{width:clamp(24px,3.2vw,40px);height:clamp(24px,3.2vw,40px);border-radius:6px;object-fit:cover;
+  object-position:top center;background:rgba(10,5,18,.6);border:2px solid #2a1740;image-rendering:auto}
+.meter{position:relative;height:clamp(8px,1.1vw,13px);margin-top:3px;display:flex;gap:3px;padding:2px;
+  background:#0d0714;border:2px solid #2a1740;border-radius:3px;overflow:hidden}
+.meter i{flex:1;background:#241335;border-radius:1px}
+.meter i.on{background:linear-gradient(180deg,#ffe9a8,#ffb020 55%,#c46a00);box-shadow:0 0 8px rgba(255,176,32,.7)}
+.meter.full i.on{animation:meterPulse 1s ease-in-out infinite}
+@keyframes meterPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5)}}
+@media (max-width:560px){.hpport{display:none}.hpbar{border-width:7px;height:16px}}

@@ -1,17 +1,5 @@
 [
  {
-  "id": "cafe-main",
-  "name": "قهوة بلدي",
-  "image": "assets/stages/cafe-main.webp",
-  "ground": 600
- },
- {
-  "id": "cafe-corner",
-  "name": "قهوة بلدي — زاوية تانية",
-  "image": "assets/stages/cafe-corner.webp",
-  "ground": 600
- },
- {
   "id": "stage-1-street",
   "name": "شارع وسط البلد بالليل",
   "image": "assets/stages/stage-1-street.webp",

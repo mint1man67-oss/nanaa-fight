@@ -582,6 +582,7 @@ class Fighter {
     const scale = COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, attacker.combo || 0)];
     const dmg = blocked ? Math.max(1, a.dmg * 0.15) : Math.round(a.dmg * scale);
     this.hp = clamp(this.hp - dmg, 0, this.maxhp);
+    this.ghostDelay = 0.35;
     this.flash = 1;
     this.meter = clamp(this.meter + (blocked ? 3 : 6), 0, 100);
     attacker.meter = clamp(attacker.meter + a.meter, 0, 100);
@@ -641,6 +642,12 @@ class Fighter {
     if (this.carT > 0) this.carT = Math.max(0, this.carT - dt);
     if (this.invuln > 0) this.invuln -= dt;
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
+    // بار الضرر المتأخر: بينزل بعد وقفة صغيرة و ببطء
+    if (this.ghostHp > this.hp) {
+      this.ghostDelay = (this.ghostDelay || 0);
+      if (this.ghostDelay > 0) this.ghostDelay -= dt;
+      else this.ghostHp = Math.max(this.hp, this.ghostHp - 26 * dt);
+    } else this.ghostHp = this.hp;
 
     // ارتداد و جاذبية
     if (!this.onGround) {
@@ -2271,6 +2278,10 @@ function startMatch() {
   });
   $('#name1').textContent = match.p1.name;
   $('#name2').textContent = match.p2.name;
+  // بورتريه صغير جنب البار
+  const po1 = $('#port1'), po2 = $('#port2');
+  if (po1) po1.src = (ASSETS.roster[match.p1.id] || {}).portrait || '';
+  if (po2) po2.src = (ASSETS.roster[match.p2.id] || {}).portrait || '';
   $('#combo1').classList.remove('show');
   $('#combo2').classList.remove('show');
   showScreen('fight');
@@ -2303,11 +2314,20 @@ function updateHUD() {
   if (!match) return;
   const { p1, p2 } = match;
   $('#hp1').style.width = (p1.hp / p1.maxhp * 100) + '%';
-  $('#ghost1').style.width = (p1.hp / p1.maxhp * 100) + '%';
+  $('#ghost1').style.width = (p1.ghostHp / p1.maxhp * 100) + '%';
   $('#hp2').style.width = (p2.hp / p2.maxhp * 100) + '%';
-  $('#ghost2').style.width = (p2.hp / p2.maxhp * 100) + '%';
+  $('#ghost2').style.width = (p2.ghostHp / p2.maxhp * 100) + '%';
   $('#hp1').parentElement.classList.toggle('low', p1.hp < 30);
   $('#hp2').parentElement.classList.toggle('low', p2.hp < 30);
+  // رعشة + وميض لحظة الإصابة
+  for (const [el, f] of [[$('#hp1').parentElement, p1], [$('#hp2').parentElement, p2]]) {
+    const prev = parseFloat(el.dataset.hp || f.maxhp);
+    if (f.hp < prev - 0.01) {
+      el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+      clearTimeout(el.__hitT); el.__hitT = setTimeout(() => el.classList.remove('hit'), 200);
+    }
+    el.dataset.hp = String(f.hp);
+  }
   for (const [id, f] of [['#meter1', p1], ['#meter2', p2]]) {
     const segs = $$('i', $(id));
     segs.forEach((s, i) => s.classList.toggle('on', i === 2 ? f.meter >= 99.9 : f.meter >= (i + 1) * 33.4));
