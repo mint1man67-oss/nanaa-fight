@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v26';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v28';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -3136,6 +3136,7 @@ async function boot() {
   screens.loading = $('#scr-loading');
   screens.menu = $('#scr-menu');
   screens.select = $('#scr-select');
+  screens.net = $('#scr-net');            // شاشة الهوت سبوت
   screens.settings = $('#scr-settings');
   screens.help = $('#scr-help');
   screens.result = $('#scr-result');
@@ -3218,6 +3219,18 @@ async function boot() {
     netGuestConnect(($('#netIp') && $('#netIp').value) || '');
   });
   $('#netRoleHost').addEventListener('click', () => { SFX.play('confirm'); netChooseRole('host'); });
+  // رجوع صريح: مش معتمد على أي handler تاني، و بيقفل أي محاولة اتصال
+  {
+    const back = $('#netBack');
+    if (back) back.addEventListener('click', (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      SFX.play('ui');
+      if (NET.readyTimer) { clearInterval(NET.readyTimer); NET.readyTimer = null; }
+      if (NET.ws) { try { NET.ws.close(); } catch (e) { } }
+      NET.role = null; NET.status = 'idle'; NET.err = '';
+      showScreen('menu');
+    });
+  }
   $('#netRoleGuest').addEventListener('click', () => { SFX.play('confirm'); netChooseRole('guest'); });
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
   $('#btn-help').addEventListener('click', () => { SFX.play('ui'); showScreen('help'); });

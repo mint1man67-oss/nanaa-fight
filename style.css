@@ -325,8 +325,8 @@ body.portrait #rotatehint{display:none}
 .btn.apk::before{content:'⤓';font-size:1.1em;line-height:1}
 
 /* ===== الهوت سبوت ===== */
-#scr-net{align-items:center;justify-content:center}   /* العرض بيتحكم فيه .screen.active */
-.net-wrap{width:min(92vw,820px);display:flex;flex-direction:column;gap:14px;align-items:center;padding:18px}
+#scr-net{align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch}   /* العرض بيتحكم فيه .screen.active */
+.net-wrap{width:min(92vw,820px);display:flex;flex-direction:column;gap:14px;align-items:center;padding:18px 18px 32px;min-height:100%;box-sizing:border-box}
 .net-title{font-family:'Lalezar',sans-serif;font-size:clamp(24px,4vw,42px);color:#ffd166;text-shadow:0 4px 0 #3a0a22,0 0 22px rgba(255,90,164,.5)}
 .net-sub{color:#d9c2ee;font-size:clamp(13px,1.6vw,17px);text-align:center}
 .net-pick{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
@@ -347,3 +347,11 @@ body.portrait #rotatehint{display:none}
 .net-role{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .net-role.hidden{display:none}
 .net-row b.big{font-size:clamp(18px,2.6vw,26px);letter-spacing:.5px}
+/* زرار الرجوع في شاشة الهوت سبوت: لمس مريح و فوق أي طبقة */
+#netBack{min-height:48px;min-width:120px;touch-action:manipulation;position:relative;z-index:5;cursor:pointer}
+#scr-net .btn{touch-action:manipulation}
+@media (max-width:480px){
+  .net-wrap{gap:10px;padding:12px 12px 26px}
+  .net-pick button{width:72px;height:92px}
+  .net-pick button img{width:54px;height:54px}
+}
