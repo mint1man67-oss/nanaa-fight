@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v13';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v14';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -233,21 +233,34 @@ function imgFallback(name) {
 }
 let IMG_INFLIGHT = 0;
 const IMG_QUEUE = [];
-function imgSlot(fn) {
-  const run = () => { IMG_INFLIGHT++; Promise.resolve().then(fn).finally(() => { IMG_INFLIGHT--; const nx = IMG_QUEUE.shift(); if (nx) nx(); }); };
-  if (IMG_INFLIGHT < 8) run(); else IMG_QUEUE.push(run);
+const IMG_MAX = 10;
+function imgSlot(fn) {                       // كل صورة بتاخد دور، و الدور بيتساب بعد ما تخلص فعلاً
+  return new Promise(resolve => {
+    const run = () => {
+      IMG_INFLIGHT++;
+      Promise.resolve()
+        .then(fn)
+        .then(v => resolve(v), () => resolve(null))
+        .finally(() => {
+          IMG_INFLIGHT--;
+          const nx = IMG_QUEUE.shift();
+          if (nx) nx();
+        });
+    };
+    if (IMG_INFLIGHT < IMG_MAX) run(); else IMG_QUEUE.push(run);
+  });
 }
 function loadImage(src, opts) {
   const opt = opts || {};
-  return new Promise(resolve => {
-   let settled = false;
-   const done = v => { if (!settled) { settled = true; resolve(v); } };
-   imgSlot(() => {
+  const limit = opt.timeout || IMG_TIMEOUT_MS;
+  return imgSlot(() => new Promise(resolve => {
+    let settled = false;
+    const done = v => { if (!settled) { settled = true; resolve(v); } };
     const timer = setTimeout(() => {
       IMG_FAILED.push(src);
       console.warn('[img] timeout:', src);
       done(opt.fallback === false ? null : imgFallback(src));
-    }, opt.timeout || IMG_TIMEOUT_MS);
+    }, limit);
     const finish = v => { clearTimeout(timer); done(v); };
     fetch(src, { cache: 'force-cache' })
       .then(r => (r && r.ok) ? r.blob() : Promise.reject(new Error('http ' + (r && r.status))))
@@ -258,8 +271,7 @@ function loadImage(src, opts) {
         console.warn('[img] failed:', src, err && err.message);
         finish(opt.fallback === false ? null : imgFallback(src));
       });
-   });
-  });
+  }));
 }
 function blobToImg(blob) {
   return new Promise((res, rej) => {
@@ -1029,7 +1041,7 @@ async function loadFrameSets() {
   const base = idx.base || 'assets/frames/';
   const anchor = idx.anchor || [128, 252];
   ASSETS.framesAnchor = anchor;
-  const loadImg = (src) => loadImage(src, { fallback: false });
+  const loadImg = (src) => loadImage(src, { fallback: false, timeout: 15000 });
   const jobs = [];
   ASSETS.framesOnly = ASSETS.framesOnly || {};
   for (const [cid, ch] of Object.entries(idx.characters)) {
