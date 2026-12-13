@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v31';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v33';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -2667,8 +2667,8 @@ function pickChar(id) {
   UI.hover = id;
   if (UI.picks[0] && UI.picks[1]) { UI.picks = [null, null]; UI.turn = 0; }
   UI.picks[UI.turn] = id;
-  if (UI.mode === 'cpu' && UI.turn === 0) {
-    // الخصم يختار لوحده
+  if ((UI.mode === 'cpu' || UI.mode === 'training') && UI.turn === 0) {
+    // الخصم يختار لوحده (ضد الكمبيوتر و التدريب)
     setTimeout(() => {
       if (UI.picks[0] && !UI.picks[1]) {
         const others = Object.keys(ASSETS.roster).filter(x => x !== UI.picks[0]);
@@ -2698,8 +2698,8 @@ function renderSelect() {
   const n2 = UI.picks[1] ? ASSETS.roster[UI.picks[1]].name : '—';
   $('#slot1').innerHTML = `<span>لاعب ١</span><b>${n1}</b>`;
   $('#slot2').innerHTML = `<span>${UI.mode === 'cpu' ? 'الكمبيوتر' : UI.mode === 'tower' ? 'الخصم (عشوائي)' : 'لاعب ٢'}</span><b>${n2}</b>`;
-  // التاور: الخصم بيتحدد عشوائي جوه startMatch، فمش محتاجين اختيار لاعب ٢
-  const need2 = UI.mode !== 'tower';
+  // التاور و التدريب: الخصم بيتحدد عشوائي جوه startMatch، فمش محتاجين اختيار لاعب ٢
+  const need2 = UI.mode !== 'tower' && UI.mode !== 'training';
   const ready = !!(UI.picks[0] && (UI.picks[1] || !need2));
   $('#btnStart').disabled = !ready;
   $('#selTurn').textContent = ready ? 'جاهزين' : (UI.turn === 0 ? 'لاعب ١ يختار' : 'لاعب ٢ يختار');
@@ -3022,6 +3022,9 @@ function startMatch() {
     UI.picks[1] = pool[Math.floor(Math.random() * pool.length)];
     const lv = UI.tower.level;
     SETTINGS.diff = lv <= 3 ? 'easy' : lv <= 6 ? 'normal' : 'hard';
+  } else if (UI.mode === 'training' && !UI.picks[1]) {
+    const pool = Object.keys(ASSETS.roster).filter(id => id !== UI.picks[0]);
+    UI.picks[1] = pool[Math.floor(Math.random() * pool.length)];
   }
   if (!UI.picks[0] || !UI.picks[1]) return;
   match = new Match({
@@ -3250,7 +3253,8 @@ async function boot() {
       if (/github\.io$/.test(location.hostname)) return;
       const q = new URLSearchParams(location.search);
       if (q.get('netrelay')) return;                 // ده هوست اختبار
-      const target = q.get('netguest') || ('ws://' + location.host + '/ws');
+      if (!q.get('netguest')) return;                // الضيف بيدخل من شاشة الهوت سبوت، مش تلقائي
+      const target = q.get('netguest');
       setTimeout(() => { if (!NET.role && !match) netGuestConnect(target); }, 700);
     } catch (e) { }
   })();
