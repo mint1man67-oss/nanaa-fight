@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v23';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v26';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -234,6 +234,7 @@ function imgFallback(name) {
 let IMG_INFLIGHT = 0;
 const IMG_QUEUE = [];
 const IMG_MAX = 10;
+const IMG_ERR = { first: null, count: 0 };
 function imgSlot(fn) {                       // كل صورة بتاخد دور، و الدور بيتساب بعد ما تخلص فعلاً
   return new Promise(resolve => {
     const run = () => {
@@ -250,28 +251,67 @@ function imgSlot(fn) {                       // كل صورة بتاخد دور�
     if (IMG_INFLIGHT < IMG_MAX) run(); else IMG_QUEUE.push(run);
   });
 }
+function noteImgErr(src, err) {
+  IMG_ERR.count++;
+  if (!IMG_ERR.first) IMG_ERR.first = { src, err: (err && (err.message || String(err))) || 'unknown' };
+}
+function fetchBlob(src) {
+  return fetch(src, { cache: 'force-cache' }).then(r => (r && r.ok) ? r.blob() : Promise.reject(new Error('http ' + (r && r.status))));
+}
+function xhrBlob(src) {                       // احتياط: بعض البيئات (file://) بتمنع fetch
+  return new Promise((res, rej) => {
+    try {
+      const x = new XMLHttpRequest();
+      x.open('GET', src, true);
+      x.responseType = 'blob';
+      x.onload = () => {
+        if ((x.status === 200 || x.status === 0) && x.response) res(x.response);
+        else rej(new Error('xhr status ' + x.status));
+      };
+      x.onerror = () => rej(new Error('xhr network'));
+      x.ontimeout = () => rej(new Error('xhr timeout'));
+      x.send();
+    } catch (e) { rej(e); }
+  });
+}
+function imgDirect(src) {                     // آخر حل: <img> مباشرة (بتشتغل على file://)
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+}
 function loadImage(src, opts) {
   const opt = opts || {};
   const limit = opt.timeout || IMG_TIMEOUT_MS;
   return imgSlot(() => new Promise(resolve => {
     let settled = false;
     const done = v => { if (!settled) { settled = true; resolve(v); } };
+    const fail = (err) => {
+      noteImgErr(src, err);
+      console.warn('[img] failed:', src, err && err.message);
+      done(opt.fallback === false ? null : imgFallback(src));
+    };
     const timer = setTimeout(() => {
       IMG_FAILED.push(src);
+      noteImgErr(src, new Error('timeout'));
       console.warn('[img] timeout:', src);
       done(opt.fallback === false ? null : imgFallback(src));
     }, limit);
     const finish = v => { clearTimeout(timer); done(v); };
-    // بنجيب البايتات الأول (fetch) و بعدين نفكّها من blob محلي — كده onload مضمون يشتغل
-    fetch(src, { cache: 'force-cache' })
-      .then(r => (r && r.ok) ? r.blob() : Promise.reject(new Error('http ' + (r && r.status))))
+    // ١) fetch → blob  ٢) XHR blob  ٣) <img> مباشرة
+    fetchBlob(src)
       .then(blob => blobToImg(blob))
+      .catch(e1 => {
+        console.warn('[img] fetch failed, trying xhr:', src, e1 && e1.message);
+        return xhrBlob(src).then(blob => blobToImg(blob)).catch(e2 => {
+          console.warn('[img] xhr failed, trying <img>:', src, e2 && e2.message);
+          return imgDirect(src).then(im => im || Promise.reject(new Error('img load failed')));
+        });
+      })
       .then(img => finish(img))
-      .catch(err => {
-        IMG_FAILED.push(src);
-        console.warn('[img] failed:', src, err && err.message);
-        finish(opt.fallback === false ? null : imgFallback(src));
-      });
+      .catch(err => fail(err));
   }));
 }
 function blobToImg(blob) {
@@ -343,11 +383,16 @@ async function loadAssets(onProgress) {
   const ids = Object.keys(roster);
   let done = 0;
   const total = ids.length + 1;
+  const before = IMG_ERR.count;
   await Promise.all(ids.map(async id => {
     const img = await loadImage(roster[id].atlas);      // عمرها ما بترفض: بديل و نكمل
     ASSETS.chars[id] = img;
     done++; onProgress(done / total);
   }));
+  // لو كل الأطالس فشلت: مفيش لعبة. بنقول السبب بصراحة بدل شاشة معلقة.
+  if (IMG_ERR.count - before >= ids.length) {
+    throw new Error('assets-all-failed');
+  }
   const catImg = await loadImage((window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp');
   ASSETS.cats.img = catImg;
   // خلفيات المراحل: تتحمل من assets/stages.json (أو من الحزمة المضمّنة)
@@ -2427,6 +2472,8 @@ function netGuestConnect(addr) {
   if (!/\/ws$/.test(target)) target = target.replace(/\/$/, '') + '/ws';
   const ok = netOpenWs(target, () => { netSend({ t: 'join', v: BUILD }); status('اتوصل — مستني الهوست يبدأ'); }, () => { netLost(); });
   if (!ok) { status('مقدرتش أتصل'); return; }
+  // لو مفيش رد خلال ٤ ثواني: نرجع بهدوء (مش نسيب الحالة معلّقة)
+  setTimeout(() => { if (NET.role === 'guest' && NET.status === 'connecting') netLost(); }, 4000);
   if (NET.ws) NET.ws.addEventListener('message', ev => { const d = netParse(ev.data); if (d && d.t) netGuestMessage(d); });
 }
 
@@ -3102,6 +3149,8 @@ async function boot() {
     try {
       if (netBridge()) return;                       // جوه الـAPK: فيه bridge
       if (isNativeApp()) return;                     // جوه التطبيق من غير bridge: مش ضيف
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') return;   // file:// مفيش شبكة
+      if (!location.hostname) return;
       if (/github\.io$/.test(location.hostname)) return;
       const q = new URLSearchParams(location.search);
       if (q.get('netrelay')) return;                 // ده هوست اختبار
@@ -3121,7 +3170,14 @@ async function boot() {
       txt.textContent = p < 0.98 ? `بنجهّز الشخصيات… ${(p * 100) | 0}%` : 'جاهز!';
     });
   } catch (e) {
-    txt.textContent = 'فيه ملف ناقص… جرّب تحديث الصفحة';
+    const f = IMG_ERR.first;
+    const why = (e && e.message) || 'unknown';
+    const detail = f ? `أول ملف فشل: ${f.src} (${f.err})` : `الخطأ: ${why}`;
+    const where = `الصفحة: ${location.protocol}//${location.host}${location.pathname}`;
+    txt.innerHTML = 'اللعبة مش قادرة تحمّل ملفاتها.<br>' +
+      `<span style="font-size:.8em;opacity:.85;direction:ltr;display:block">${detail}</span>` +
+      `<span style="font-size:.8em;opacity:.85;direction:ltr;display:block">${where}</span>`;
+    console.error('[boot] failed', { why, first: f, protocol: location.protocol, href: location.href });
     return;
   }
   buildSelectGrid();

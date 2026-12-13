@@ -325,7 +325,7 @@ body.portrait #rotatehint{display:none}
 .btn.apk::before{content:'⤓';font-size:1.1em;line-height:1}
 
 /* ===== الهوت سبوت ===== */
-#scr-net{display:flex;align-items:center;justify-content:center}
+#scr-net{align-items:center;justify-content:center}   /* العرض بيتحكم فيه .screen.active */
 .net-wrap{width:min(92vw,820px);display:flex;flex-direction:column;gap:14px;align-items:center;padding:18px}
 .net-title{font-family:'Lalezar',sans-serif;font-size:clamp(24px,4vw,42px);color:#ffd166;text-shadow:0 4px 0 #3a0a22,0 0 22px rgba(255,90,164,.5)}
 .net-sub{color:#d9c2ee;font-size:clamp(13px,1.6vw,17px);text-align:center}
