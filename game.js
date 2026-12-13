@@ -500,7 +500,9 @@ const ATK = {
   punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.238, 0.405], hitstun: 0.40, blockstun: 0.19, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.52 },
   special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.286, 0.429], hitstun: 0.42, blockstun: 0.20, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.50 },
   special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true, heavy: true, cd: 0.50 },   // نعنع بس (catthrow)
-  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.298, 0.447], hitstun: 0.42, blockstun: 0.20, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },                      // مهارة ٢ لأي شخصية تانية
+  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.298, 0.447], hitstun: 0.42, blockstun: 0.20, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },
+  // فوكس: مهارة ٢ = تحول لثعلب و عضة (أنيميشن أطول: ٨ فريمات) فالفريم الضارب متأخر
+  special2fox:{ dmg: 12, reach: 215, top: 240, bot: 30, win: [0.43, 0.57], hitstun: 0.45, blockstun: 0.20, knock: 280, meter: 12, sfx: 'special2', heavy: true, cd: 0.60 },                      // مهارة ٢ لأي شخصية تانية
   ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.364, 0.545], hitstun: 0.75, blockstun: 0.30, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 }
 };
 
@@ -784,7 +786,7 @@ class Fighter {
 
   startAttack(name, opts = {}) {
     // مهارة ٢: القطة لنعنع بس، والباقي ضربة من أنيميشن الشخصية نفسها
-    const a = (name === 'special2' && !this.projType) ? ATK.special2m : ATK[name];
+    const a = (name === 'special2' && this.id === 'fox') ? ATK.special2fox : ((name === 'special2' && !this.projType) ? ATK.special2m : ATK[name]);
     if (!a) return false;
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
@@ -793,6 +795,7 @@ class Fighter {
     this.setMove(name);
     this.act = { name, data: a, hit: false, fired: false };
     this.hitDone = false;
+    this.transFlashed = false;
     this.vx = 0;
     SFX.play(a.sfx);
     if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.45 });   // صرخة الالتميت (واطية)
@@ -877,6 +880,13 @@ class Fighter {
   update(dt, opp, match) {
     this.mt += dt;
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 5);
+    // فوكس: ومضة التحول لثعلب متزامنة مع فريم التحول (الفريم ١)
+    if (this.id === 'fox' && this.move === 'special2' && !this.transFlashed && this.mt > 0.06) {
+      this.transFlashed = true;
+      this.flash = 0.7;
+      try { spawnRing(this.x, this.y - this.bodyH * 0.45, '255,209,102', 12, 120, 0.3); spawnDust(this.x, this.y, 10); } catch (e) { }
+      SFX.play('ui');
+    }
     if (this.dashCD > 0) this.dashCD -= dt;
     if (this.atkCD > 0) this.atkCD = Math.max(0, this.atkCD - dt);
     if (this.dmgVoiceCD > 0) this.dmgVoiceCD = Math.max(0, this.dmgVoiceCD - dt);
