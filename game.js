@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v39';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v40';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -497,26 +497,25 @@ async function loadAssets(onProgress) {
   // توحيد الطول: كل الشخصيات بتترسم بنفس طول الأطول (نعنع) بتكبير nearest-neighbor
   ASSETS.maxH = Math.max(...Object.values(roster).map(c => c.h || 0));
   const ids = Object.keys(roster);
-  let done = 0;
-  const total = ids.length + 1;
-  const before = IMG_ERR.count;
-  await Promise.all(ids.map(async id => {
-    const img = await loadImage(roster[id].atlas, { timeout: 15000, retries: 2 });   // وقت أطول + إعادة محاولة
-    ASSETS.chars[id] = img;
-    done++; onProgress(done / total);
-  }));
-  // لو كل الأطالس فشلت: مفيش لعبة. بنقول السبب بصراحة بدل شاشة معلقة.
-  if (IMG_ERR.count - before >= ids.length) {
-    throw new Error('assets-all-failed');
-  }
-  const catImg = await loadImage((window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp', { timeout: 12000, retries: 2 });
-  ASSETS.cats.img = catImg;
-  // خلفيات المراحل: تتحمل من assets/stages.json (أو من الحزمة المضمّنة)
-  await Promise.all(ASSETS.stages.map(async st => {
-    const im = await loadImage(st.image, { timeout: 12000, retries: 1 });
-    if (im) ASSETS.stageImgs[st.id] = im;
-  }));
-  // (الباقي بيتحمّل في الخلفية — مفيش حاجة اختيارية توقف اللعبة)
+  onProgress(0.35);
+  // الصور (أطالس الشخصيات، القطة، خلفيات المراحل) بتتحمّل في الخلفية و اللعبة بتفتح على طول.
+  // أي صورة تفشل بتتخطى بهدوء: الشخصية بتترسم بفريماتها أو ببورتريهها. مفيش شاشة خطأ بسبب صورة.
+  ASSETS.artPromise = (async () => {
+    let done = 0;
+    await Promise.all(ids.map(async id => {
+      const img = await loadImage(roster[id].atlas, { timeout: 12000, retries: 2 });
+      if (img) ASSETS.chars[id] = img;
+      done++; onProgress(0.35 + 0.5 * (done / ids.length));
+    }));
+    const catImg = await loadImage((window.__INLINE && window.__INLINE.catsImg) || 'assets/chars/cats.webp', { timeout: 12000, retries: 2 });
+    if (catImg) ASSETS.cats.img = catImg;
+    await Promise.all(ASSETS.stages.map(async st => {
+      const im = await loadImage(st.image, { timeout: 12000, retries: 1 });
+      if (im) ASSETS.stageImgs[st.id] = im;
+    }));
+    ASSETS.artReady = true;
+    onProgress(1);
+  })().catch(e => { console.warn('[art] background load ended with', e && e.message); ASSETS.artReady = true; });
   onProgress(1);
 }
 
