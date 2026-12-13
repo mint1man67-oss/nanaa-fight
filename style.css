@@ -296,3 +296,17 @@ body.portrait #rotatehint{display:none}
 .meter.full i.on{animation:meterPulse 1s ease-in-out infinite}
 @keyframes meterPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5)}}
 @media (max-width:560px){.hpport{display:none}.hpbar{border-width:7px;height:16px}}
+
+/* اختيار الفينشر لكل شخصية */
+.set-fins{margin:.6em 0 .2em}
+.set-fins summary{font-weight:800;font-size:clamp(11px,1.2vw,14px);color:#ffd166;cursor:pointer;padding:.4em .2em}
+.fin-list{display:flex;flex-direction:column;gap:.35em;margin-top:.4em}
+.fin-row{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap}
+.fin-row span{font-weight:800;font-size:clamp(10px,1.1vw,13px);color:#e6d6f7}
+.fin-row .seg button{font-size:clamp(9px,1vw,12px)}
+
+.pxsel{font-family:'Cairo',sans-serif;font-weight:800;font-size:clamp(11px,1.2vw,14px);background:#1a0d26;color:#f0e2fb;
+  border:2px solid #4a2b63;border-radius:6px;padding:.35em .6em;margin:.4em 0;width:100%}
+.mv-table{display:flex;flex-direction:column;gap:2px;font-size:clamp(9px,1.05vw,12px)}
+.mv-row{display:grid;grid-template-columns:1.4fr .6fr 1fr 1fr;gap:.4em;padding:.28em .4em;background:rgba(30,16,46,.75);border-radius:4px;font-weight:700;color:#e6d6f7}
+.mv-row.head{background:rgba(229,37,125,.25);color:#ffd166}

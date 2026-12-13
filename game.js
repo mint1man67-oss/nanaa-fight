@@ -2119,6 +2119,60 @@ function bindSeg(sel, key, cast = v => v) {
   UI.syncSegs[key] = sync;
   return sync;
 }
+function buildFinisherList() {
+  const box = $('#setFinList');
+  if (!box || !ASSETS.roster) return;
+  SETTINGS.finishers = SETTINGS.finishers || {};
+  box.innerHTML = '';
+  for (const id of Object.keys(ASSETS.roster)) {
+    const row = document.createElement('div');
+    row.className = 'fin-row';
+    const nm = document.createElement('span');
+    nm.textContent = ASSETS.roster[id].name;
+    const seg = document.createElement('div');
+    seg.className = 'seg pxseg';
+    [['random', 'عشوائي'], ['fatality', 'فتاليتي'], ['friend', 'فريندشيب']].forEach(([v, label]) => {
+      const b = document.createElement('button');
+      b.dataset.v = v; b.textContent = label;
+      b.classList.toggle('on', (SETTINGS.finishers[id] || 'random') === v);
+      b.addEventListener('click', () => {
+        SETTINGS.finishers[id] = v;
+        $$('button', seg).forEach(x => x.classList.toggle('on', x === b));
+        saveSettings(); SFX.play('ui');
+      });
+      seg.appendChild(b);
+    });
+    row.appendChild(nm); row.appendChild(seg);
+    box.appendChild(row);
+  }
+}
+
+function buildMoveTable() {
+  const sel = $('#mvChar'), box = $('#mvTable');
+  if (!sel || !box || !ASSETS.roster) return;
+  const ids = Object.keys(ASSETS.roster);
+  if (!sel.options.length) {
+    ids.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = ASSETS.roster[id].name; sel.appendChild(o); });
+    sel.addEventListener('change', () => buildMoveTable());
+  }
+  const id = sel.value || ids[0];
+  const reg = (ASSETS.reg && ASSETS.reg[id]) || {};
+  const names = { punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣', special1: 'مهارة ١', special2: 'مهارة ٢', ultimate: 'الالتميت' };
+  const reach = REACH[id] || {};
+  box.innerHTML = '<div class="mv-row head"><span>الحركة</span><span>ضرر</span><span>فريمات</span><span>مدى</span></div>';
+  for (const mv of ['punch1', 'punch2', 'punch3', 'special1', 'special2', 'ultimate']) {
+    const a = ATK[mv]; const m = reg[mv];
+    if (!a || !m) continue;
+    const dur = m.dur || 300;
+    const su = Math.round(dur * a.win[0]), ac = Math.round(dur * (a.win[1] - a.win[0])), rc = dur - su - ac;
+    const r = reach[mv] || a.reach;
+    const row = document.createElement('div');
+    row.className = 'mv-row';
+    row.innerHTML = `<span>${names[mv]}</span><span>${a.dmg || '—'}</span><span>${su}/${ac}/${rc}</span><span>${r}</span>`;
+    box.appendChild(row);
+  }
+}
+
 function buildStagePicker() {
   const box = $('#setStage');
   if (!box) return;
@@ -2160,6 +2214,7 @@ function bindSettingsUI() {
   bindSeg('#setControl', 'control', v => v);
   bindSeg('#setQuality', 'quality', v => v);
   bindSeg('#setFinisher', 'finisher', v => v);
+  buildFinisherList();
   buildStagePicker();
   const vol = $('#setVol');
   vol.value = Math.round(SETTINGS.volume * 100);
@@ -2439,6 +2494,8 @@ async function boot() {
   }
   buildSelectGrid();
   buildStagePicker();   // المراحل بقت محمّلة: ابني القايمة تاني
+  buildFinisherList();
+  buildMoveTable();
   showScreen('menu');
   requestAnimationFrame(loop);
 
