@@ -325,6 +325,7 @@ const REACH = {
   'livo':         { ultimate: 275, special1: 225, special2: 200 }
 };
 
+const MV_LABEL = { punch1: 'لكمة ١', punch2: 'لكمة ٢', punch3: 'لكمة ٣', special1: 'مهارة ١', special2: 'مهارة ٢', special2m: 'مهارة ٢', ultimate: 'الالتميت', idle: 'وقوف', walk: 'مشي', jump: 'نطة', mobility: 'داش', hurt: 'استقبال ضربة', down: 'على الأرض', win: 'فوز', death: 'موت', fatality: 'فتاليتي', friend: 'فريندشيب' };
 const PROJ_TYPE = { nanaa: 'cat', livo: 'code' };
 const PROJ_LABEL = { cat: 'قطة', code: 'كود' };
 
@@ -399,6 +400,7 @@ class Fighter {
   setMove(name, keepT = false) {
     if (!this.moves[name]) name = 'idle';
     this.move = name;
+    this.lastMoveName = name;   // لشاشة التدريب
     if (!keepT) this.mt = 0;
   }
 
@@ -557,6 +559,7 @@ class Fighter {
     this.vx = 0;
     SFX.play(a.sfx);
     if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.45 });   // صرخة الالتميت (واطية)
+    if (a.ult && this.id === 'ziad-mohamed') this.dragonCharge = (this.moveLen || 1.1) * 0.36;   // وقفة تنين: رجوع لورا
     if (a.ult && match) {
       if (this.id === 'fox') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.9, kind: 'truck' };   // العربية بعد الحركة، مش معاها
       else match.startScene(this, this.id === 'ahmed' ? 'mirror' : null);
@@ -641,6 +644,11 @@ class Fighter {
     if (this.sceneDelay) { this.sceneDelay.t -= dt; if (this.sceneDelay.t <= 0) { const kk = this.sceneDelay.kind; this.sceneDelay = null; if (match) match.startScene(this, kk); } }
     if (this.carT > 0) this.carT = Math.max(0, this.carT - dt);
     if (this.invuln > 0) this.invuln -= dt;
+    if (this.dragonCharge > 0) {   // وقفة تنين: الجسم بيرجع لورا قبل الدفعة
+      this.dragonCharge -= dt;
+      this.x -= this.facing * 130 * dt;
+      this.x = clamp(this.x, 60, VW - 60);
+    }
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
     // بار الضرر المتأخر: بينزل بعد وقفة صغيرة و ببطء
     if (this.ghostHp > this.hp) {
@@ -748,6 +756,7 @@ class Fighter {
 
   handleInput(opp, match) {
     const inp = this.input;
+    if (match && match.training && this === match.p2 && !match.p2Responds) { this.blocking = false; return; }
     // حركة
     if (this.state === 'attack' || this.state === 'hit') return;
     // أولوية الحركة السريعة: startup/active بتاعها ميتقطعوش بأي إدخال
@@ -1333,8 +1342,11 @@ class AI {
 class Match {
   constructor(cfg) {
     this.cfg = cfg;
+    this.mode = cfg.mode || 'cpu';
+    this.training = this.mode === 'training';
     this.p1 = new Fighter(cfg.p1, 400, 1, {});
     this.p2 = new Fighter(cfg.p2, 880, -1, { isCPU: cfg.mode === 'cpu', ai: cfg.mode === 'cpu' ? new AI(cfg.difficulty) : null });
+    if (this.mode === 'training') { this.p2.isCPU = false; this.p2.ai = null; }
     this.cats = [];
     this.drowns = [];   // غرق الكود (التميت ليفو)
     this.scenes = [];   // مشاهد التميت (عربية فوكس / مراية أحمد)
@@ -1373,6 +1385,9 @@ class Match {
     this.timer = 99;
     this.fin = null;                     // مشهد الفتاليتي/الفريندشيب
     this.finPrompted = false;
+    this.training = this.mode === 'training';
+    this.p2Responds = false;
+    this.trainStats = { dmg: 0, hits: 0, move: '—' };
     this.phase = 'intro'; this.phaseT = 0;
     this.announce(this.wins[0] + this.wins[1] === 0 ? 'استعد' : `الجولة ${this.round}`, 1.0);
     SFX.play('round');
@@ -1706,8 +1721,16 @@ class Match {
     if (!spawnHitFx(tier, cx, cy, size)) spawnSparks(cx, cy, attacker.facing, data.ult ? 26 : 14, data.ult ? '255,120,60' : '255,209,102');
     spawnSparks(cx, cy, attacker.facing, data.ult ? 10 : 5, data.ult ? '255,120,60' : '255,209,102');
     spawnRing(cx, cy, data.ult ? '255,140,60' : '255,209,102', 8, data.ult ? 190 : 100, data.ult ? 0.45 : 0.28);
+    if (attacker.id === 'ziad-mohamed' && data.ult) {   // وقفة تنين: موجة صدمة بينك/أحمر كبيرة
+      spawnRing(cx, cy, '255,70,150', 20, 320, 0.55);
+      spawnRing(cx, cy, '255,140,90', 10, 210, 0.4);
+      spawnSparks(cx, cy, attacker.facing, 22, '255,90,160');
+      this.shake = 30; this.shakeT = 0.36;
+      spawnFloat(cx, cy - 40, 'وقفة تنين!', '#ff5fa8');
+    }
     SFX.play(data.ult ? 'ultimate' : 'hit');
     if (data.ult || data.heavy) SFX.play('voice-' + attacker.id + '-hit', { gain: 0.7 });   // صوت الشخصية مع الضربة التقيلة بس
+    if (this.training && attacker === this.p1) { this.trainStats.dmg += Math.round(dmg || 0); this.trainStats.hits++; this.trainStats.move = (target.lastHurtBy || ''); }
     if (!silentDmg && dmg) spawnFloat(target.x + rnd(-30, 30), target.y - target.bodyH - 20 - rnd(0, 30), String(Math.round(dmg)), data.ult ? '#ff8a3d' : '#ffd166');
     if (data.ult) { this.koFlash = 0.35; }
   }
@@ -1762,7 +1785,8 @@ class Match {
             this.announce('اقتله! اضغط الألتميت', 1.4);
           }
         }
-        if (this.p2.isCPU && this.p2.ai) this.p2.ai.update(this.p2, this.p1, dt, this);
+        if (this.training) { this.timer = 99; }        // التدريب: الوقت مفتوح
+        if (this.p2.isCPU && this.p2.ai && !this.training) this.p2.ai.update(this.p2, this.p1, dt, this);
         this.p1.update(dt, opp1, this);
         this.p2.update(dt, opp2, this);
         this.cats.forEach(c => c.update(dt, c.owner === this.p1 ? this.p2 : this.p1, this));
@@ -2240,6 +2264,16 @@ function fighterFor(player) { return player === 0 ? (match && match.p1) : (match
 
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); e.preventDefault(); return; }
+  if (UI.screen === 'fight' && match && match.training) {
+    if (e.code === 'KeyT') {   // إعادة ضبط التدريب
+      match.p1.x = 400; match.p2.x = 880; match.p1.hp = match.p1.maxhp; match.p2.hp = match.p2.maxhp;
+      match.p1.ghostHp = match.p1.maxhp; match.p2.ghostHp = match.p2.maxhp;
+      match.p1.combo = 0; match.p2.combo = 0; match.trainStats = { dmg: 0, hits: 0, move: '—' };
+      match.p1.state = 'idle'; match.p2.state = 'idle'; match.p1.setMove('idle'); match.p2.setMove('idle');
+      SFX.play('ui'); e.preventDefault(); return;
+    }
+    if (e.code === 'KeyY') { match.p2Responds = !match.p2Responds; SFX.play('ui'); e.preventDefault(); return; }
+  }
   if (UI.screen === 'select') {
     if (e.code === 'KeyA' || e.code === 'KeyD') { cyclePick(e.code === 'KeyA' ? -1 : 1); e.preventDefault(); return; }
     if (e.code === 'KeyF' || e.code === 'KeyK') { confirmPick(); e.preventDefault(); return; }
@@ -2389,6 +2423,26 @@ function updateHUD() {
     $(id).classList.toggle('full', f.meter >= 99.9);
   }
   $('#timer').textContent = Math.ceil(match.timer);
+  const th = $('#trainhud');
+  if (th) {
+    th.classList.toggle('hidden', !match.training);
+    if (match.training) {
+      const p1 = match.p1;
+      const mv = p1.state === 'attack' && p1.act ? p1.act.name : (p1.lastMoveName || '—');
+      const reg = (ASSETS.reg[p1.id] || {})[mv];
+      const a = ATK[mv];
+      let fr = '—';
+      if (reg && a) {
+        const dur = reg.dur || 300;
+        const su = Math.round(dur * a.win[0]), ac = Math.round(dur * (a.win[1] - a.win[0])), rc = dur - su - ac;
+        fr = `${su}/${ac}/${rc}`;
+      }
+      $('#trMove').textContent = MV_LABEL[mv] || mv;
+      $('#trFrames').textContent = fr;
+      $('#trCombo').textContent = String(p1.combo || 0);
+      $('#trDmg').textContent = String(match.trainStats.dmg);
+    }
+  }
   const pips = (n, el) => {
     el.innerHTML = '';
     for (let i = 0; i < match.needWins; i++) {

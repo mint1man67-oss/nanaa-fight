@@ -310,3 +310,11 @@ body.portrait #rotatehint{display:none}
 .mv-table{display:flex;flex-direction:column;gap:2px;font-size:clamp(9px,1.05vw,12px)}
 .mv-row{display:grid;grid-template-columns:1.4fr .6fr 1fr 1fr;gap:.4em;padding:.28em .4em;background:rgba(30,16,46,.75);border-radius:4px;font-weight:700;color:#e6d6f7}
 .mv-row.head{background:rgba(229,37,125,.25);color:#ffd166}
+
+/* طور التدريب */
+#trainhud{position:absolute;top:12%;inset-inline-start:1.4%;width:min(230px,42vw);padding:.6em .7em;border-radius:10px;
+  background:rgba(12,6,20,.82);border:2px solid #3a2154;color:#e9dcf7;font-weight:800;font-size:clamp(10px,1.15vw,13px);display:flex;flex-direction:column;gap:.3em}
+#trainhud.hidden{display:none}
+#trainhud .tr-row{display:flex;justify-content:space-between;gap:.6em}
+#trainhud .tr-row b{color:#ffd166}
+#trainhud .hint{opacity:.7;font-size:.86em;justify-content:center}
