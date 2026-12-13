@@ -94,6 +94,7 @@ const SFX = {
       src.start();
       return;
     }
+    if (name.slice(0, 6) === 'voice-') return;   // صوت شخصية لسه مااتسجلش: سكوت أنضف من نغمة غلط
     this.synth(name, opt);
   },
 
