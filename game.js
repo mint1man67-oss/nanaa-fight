@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v6';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v7';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -817,6 +817,22 @@ function rectHit(a, b) {
    ========================================================================== */
 
 const FX = { parts: [], rings: [], floats: [], sprites: [] };
+
+// هل فيه نسخة APK منشورة فعلاً؟ الفحص مرة واحدة عند فتح القايمة.
+// أول حاجة: HEAD على لينك التحميل. لو المتصفح منع قراءة الرد (CORS من github.com)
+// بنسأل GitHub API و نتأكد إن فيه أصل اسمه nanaa-fight.apk — و إلا الزرار يفضل مخفي.
+async function apkAvailable() {
+  try {
+    const r = await fetch(APK_URL, { method: 'HEAD', cache: 'no-store' });
+    return r.status === 200 || r.ok;
+  } catch (e) { /* CORS بيمنع قراءة الحالة: بنكمل بالبديل */ }
+  try {
+    const r = await fetch(APK_API, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return (j.assets || []).some(a => a.name === APK_FILE);
+  } catch (e) { return false; }
+}
 
 /* شيتات إفكت الإصابة المرسومة (spark-light / heavy / ult / block / dust) */
 const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [] };
@@ -2622,14 +2638,8 @@ async function boot() {
     const inApk = !!window.__NANAA_APK__ || location.protocol === 'capacitor:' || location.protocol === 'file:';
     if (apk && !inApk) {
       apk.addEventListener('click', () => SFX.play('ui'));
-      // فحص واحد عند فتح القايمة: لو مفيش release أو الشبكة فشلت، الزرار يفضل مخفي
-      fetch(APK_API, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } })
-        .then(r => (r.ok ? r.json() : null))
-        .then(j => {
-          const has = !!(j && (j.assets || []).some(a => a.name === APK_FILE));
-          apk.classList.toggle('show', has);
-        })
-        .catch(() => apk.classList.remove('show'));
+      // فحص واحد عند فتح القايمة: الزرار مبيظهرش غير لما النسخة تكون موجودة فعلاً
+      apkAvailable().then(ok => apk.classList.toggle('show', ok));
     }
   }
   $('#btn-settings').addEventListener('click', () => { SFX.play('ui'); showScreen('settings'); });
