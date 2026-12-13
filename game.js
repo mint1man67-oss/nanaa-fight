@@ -282,13 +282,13 @@ async function loadAssets(onProgress) {
 
 const ATK = {
   // cd = وقفة إجبارية بعد الحركة (وزن الضرب). heavy = ليها أولوية على الضربات العادية
-  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'], cd: 0.26 },
-  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.26, 0.60], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'], cd: 0.30 },
-  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.30, 0.66], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.52 },
-  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.28, 0.62], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.50 },
+  punch1:   { dmg: 6,  reach: 165, top: 215, bot: 55, win: [0.25, 0.50], hitstun: 0.24, knock: 150, meter: 10,  sfx: 'punch1',  cancel: ['punch2'], cd: 0.26 },
+  punch2:   { dmg: 7,  reach: 172, top: 215, bot: 55, win: [0.25, 0.50], hitstun: 0.26, knock: 175, meter: 10,  sfx: 'punch2',  cancel: ['punch3'], cd: 0.30 },
+  punch3:   { dmg: 11, reach: 188, top: 225, bot: 40, win: [0.50, 0.75], hitstun: 0.40, knock: 330, meter: 12,  sfx: 'punch3',  launch: 520, cd: 0.52 },
+  special1: { dmg: 13, reach: 215, top: 235, bot: 35, win: [0.50, 0.75], hitstun: 0.34, knock: 250, meter: 14,  sfx: 'special1', heavy: true, cd: 0.50 },
   special2: { dmg: 0,  reach: 0,   top: 0,   bot: 0,  win: [9, 9],       hitstun: 0,    knock: 0,   meter: 12,  sfx: 'special2', projectile: true, heavy: true, cd: 0.50 },   // نعنع بس (catthrow)
-  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.24, 0.62], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },                      // مهارة ٢ لأي شخصية تانية
-  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.34, 0.72], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 }
+  special2m:{ dmg: 12, reach: 200, top: 240, bot: 30, win: [0.50, 0.75], hitstun: 0.34, knock: 240, meter: 12,  sfx: 'special2', heavy: true, cd: 0.50 },                      // مهارة ٢ لأي شخصية تانية
+  ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.50, 0.75], hitstun: 0.75, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 }
 };
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
@@ -498,8 +498,10 @@ class Fighter {
 
   /* ---------- الطلبات ---------- */
   request(action) {
-    if (this.queued.length >= 1) return;    // ضغطة واحدة بس في المرة — الزيادة بتتشال مش بتتنفذ
-    this.queued.push(action);
+    // بافر إدخال: بنسجّل وقت كل ضغطة، و بنقبل لحد ٣ ضغطات في آخر ٢٥٠ms
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    this.queued.push({ action, t: now });
+    while (this.queued.length > 3) this.queued.shift();
   }
 
   startAttack(name, opts = {}) {
@@ -509,7 +511,6 @@ class Fighter {
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
     if (a.ult) this.meter = 0;
-    this.queued.length = 0;                // مفيش ضغطة قديمة بتتنفذ بعد ما الحركة بدأت
     this.state = 'attack';
     this.setMove(name);
     this.act = { name, data: a, hit: false, fired: false };
@@ -537,7 +538,10 @@ class Fighter {
   }
 
   takeHit(a, attacker, blocked) {
-    const dmg = blocked ? Math.max(1, a.dmg * 0.15) : a.dmg;
+    // تناقص الضرر مع طول الكومبو: ١٠٠٪ / ٩٠ / ٨٠ / ٧٠ / ٦٠ / ٥٠ و بعد كده ثابت (منع الإنفينيت)
+    const COMBO_SCALE = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
+    const scale = COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, attacker.combo || 0)];
+    const dmg = blocked ? Math.max(1, a.dmg * 0.15) : Math.round(a.dmg * scale);
     this.hp = clamp(this.hp - dmg, 0, this.maxhp);
     this.flash = 1;
     this.meter = clamp(this.meter + (blocked ? 3 : 6), 0, 100);
@@ -649,7 +653,8 @@ class Fighter {
             const dmg = opp.takeHit(a.data, this, didBlock);
             this.meter = clamp(this.meter + a.data.meter, 0, 100);
             if (!didBlock) {
-              this.combo++; this.comboTimer = 1.4;
+              this.combo = Math.min(6, this.combo + 1); this.comboTimer = 1.4;
+              if (this.combo === 4) SFX.play('voice-' + this.id + '-combo', { gain: 0.6 });   // جملة الكومبو العالي
               match.onHit(this, opp, a.data, dmg, hb);
             } else {
               match.onBlock(this, opp, hb);
@@ -658,7 +663,7 @@ class Fighter {
         }
         // سلسلة الكومبو: كانسل مسموح بس لو الضربة وصلت و إحنا جوه نافذة الريكفري المسموحة
         if (a.hit && this.mt > len * 0.45 && this.mt < len * 0.88 && this.queued.length) {
-          let q = this.queued[0];
+          let q = this.queued[0].action;
           if (q === 'ult') q = 'ultimate';
           if (a.data.cancel && a.data.cancel.includes(q)) {
             this.queued.shift();
@@ -668,7 +673,7 @@ class Fighter {
         }
         if (this.mt >= len) {
           // وزن الضربة: وقفة بعد الحركة، و أطول لو ضاعت في الهوا (whiff)
-          this.atkCD = (a.data.cd || 0.16) * ((a.hit || a.fired) ? 1 : 1.5);
+          this.atkCD = Math.max(0.03, (a.data.cd || 0.16) * 0.22) * ((a.hit || a.fired) ? 1 : 1.4);   // الريكفري بقت جوه الحركة نفسها: مفيش وقفة زيادة
           this.state = this.onGround ? 'idle' : 'jump'; this.setMove(this.onGround ? 'idle' : 'jump'); this.act = null;
         }
         break;
@@ -725,11 +730,14 @@ class Fighter {
       }
     }
 
+    const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
     while (this.queued.length) {
-      let q = this.queued[0];
+      const item = this.queued[0];
+      if (nowMs - item.t > 400) { this.queued.shift(); continue; }   // ضغطة قديمة: تتشال (٤٠٠ms نافذة)
+      let q = item.action;
       if (q === 'ult') q = 'ultimate';        // اسم الحركة في ATK هو ultimate
       if (q === 'ultimate' && this.meter < 100) { this.queued.shift(); continue; }   // الميتر مش كامل: الطلب يتلغي
-      if (this.atkCD > 0) return;             // لسه في وقفة الضربة: الطلب يفضل مستني
+      if (this.atkCD > 0) return;             // لسه في وقفة الضربة: الطلب يفضل مستني لحد ما الريكفري يخلص
       let ok = false;
       if (q === 'dash') ok = this.startDash(this.facing);
       else if (ATK[q]) ok = this.startAttack(q);
@@ -1062,7 +1070,7 @@ class CodeShot {
       const dmg = opp.takeHit({ dmg: 12, hitstun: 0.34, knock: 230, launch: 0, meter: 0 }, this.owner, didBlock);
       this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
       const box = { x: this.x - 50, y: this.y - 50, w: 100, h: 100 };
-      if (!didBlock) { this.owner.combo++; this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 12 }, dmg, box, true); }
+      if (!didBlock) { this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 12 }, dmg, box, true); }
       else match.onBlock(this.owner, opp, box);
     }
   }
@@ -1137,7 +1145,7 @@ class Cat {
         const didBlock = opp.blocking && opp.onGround && facingThem;
         const dmg = opp.takeHit({ dmg: 10, hitstun: 0.3, knock: 210, launch: 0, meter: 0 }, this.owner, didBlock);
         this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
-        if (!didBlock) { this.owner.combo++; this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 10 }, dmg, box, true); }
+        if (!didBlock) { this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: 10 }, dmg, box, true); }
         else match.onBlock(this.owner, opp, box);
         spawnRing(this.x, this.y, '255,160,60', 8, 60, 0.25);
         this.dead = true;
@@ -1311,6 +1319,11 @@ class Match {
     this.phase = 'intro'; this.phaseT = 0;
     this.announce(this.wins[0] + this.wins[1] === 0 ? 'استعد' : `الجولة ${this.round}`, 1.0);
     SFX.play('round');
+    // جملة بداية الجولة بصوت اللاعب (تتقال مرة واحدة في الماتش)
+    if (first) {
+      SFX.play('voice-' + this.p1.id + '-intro', { gain: 0.55 });
+      setTimeout(() => SFX.play('voice-' + this.p2.id + '-intro', { gain: 0.55 }), 700);
+    }
     MUSIC.play('fight');
   }
 
@@ -1338,7 +1351,7 @@ class Match {
           sc.hit = true;
           const f = sc.owner, o = sc.target;
           if (o && o.state !== 'ko') {
-            o.takeHit({ dmg: 9, hitstun: 0.5, knock: 420, launch: 320, meter: 0 }, f, false);
+            o.takeHit({ dmg: ATK.ultimate.dmg, hitstun: 0.75, knock: 470, launch: 380, meter: 0, ult: true }, f, false);   // نفس ضرر الألتميت للكل
             f.meter = clamp(f.meter + 8, 0, 100);
             o.setCar(0.42); o.setDown(1.92);
             this.shake = 22; this.shakeT = 0.3;
