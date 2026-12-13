@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v21';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v22';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -2140,7 +2140,7 @@ const NET = {
 };
 const NET_STATE_MS = 40;      // ٢٥ snapshot في الثانية
 const NET_INPUT_MS = 33;      // ٣٠ input في الثانية
-const NET_TIMEOUT_MS = 2000;  // بعدها بنقول الاتصال قطع
+const NET_TIMEOUT_MS = 5000;  // ٥ ثواني من غير أي رسالة = الاتصال قطع
 const NET_DELAY_MS = 70;      // تأخير الرندر عند الجيست عشان الحركة تبقى ناعمة
 
 function netBridge() {
