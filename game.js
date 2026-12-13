@@ -2464,16 +2464,19 @@ function updateHUD() {
       let fr = '—';
       if (reg) {
         const total = Math.max(1, Math.round((reg.dur || 300) / 1000 * 60));
-        if (a) {
+        const melee = a && a.win && a.win[1] > a.win[0] && a.win[1] <= 1;   // ضربة قريبة ليها ستارت/أكتيف/ريكفري
+        if (melee) {
           const su = Math.round(total * a.win[0]);
           const ac = Math.max(1, Math.round(total * (a.win[1] - a.win[0])));
           const rc = Math.max(0, total - su - ac);
           fr = `${su}/${ac}/${rc}`;
         } else {
-          fr = String(total);   // حركة مش هجومية: طول الكليب بالفريمات
+          fr = String(total);   // مش ضربة قريبة (رمية/وقوف/مشي): طول الكليب بالفريمات
         }
       }
-      $('#trMove').textContent = MV_LABEL[mv] || mv;
+      const pt = a && a.projectile ? ((R[mv] || {}).proj || PROJ_TYPE[p1.id] || null) : null;
+      const pn = pt ? (PROJ_LABEL[pt] || '') : '';
+      $('#trMove').textContent = pn ? `${MV_LABEL[mv] || mv} — ${pn}` : (MV_LABEL[mv] || mv);
       $('#trFrames').textContent = fr;
       $('#trCombo').textContent = String(p1.combo || 0);
       $('#trDmg').textContent = String(match.trainStats.dmg);
