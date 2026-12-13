@@ -105,5 +105,45 @@
   "frames": [
    "treadmill/0.webp"
   ]
+ },
+ "captain": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "captain/0.webp"
+  ]
+ },
+ "trashcan": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "trashcan/0.webp"
+  ]
+ },
+ "chair": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "chair/0.webp"
+  ]
+ },
+ "human": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "human/0.webp"
+  ]
+ },
+ "meteor": {
+  "canvas": 96,
+  "anchor": "centre",
+  "fps": 14,
+  "frames": [
+   "meteor/0.webp"
+  ]
  }
 }

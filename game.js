@@ -842,7 +842,7 @@ class Fighter {
     if (a.ult && this.id === 'ziad-mohamed') this.dragonCharge = (this.moveLen || 1.1) * 0.36;   // وقفة تنين: رجوع لورا
     if (a.ult && match) {
       if (this.id === 'fox') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.9, kind: 'truck' };   // العربية بعد الحركة، مش معاها
-      if (this.id === 'mazen') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.55, kind: 'treadmill' };   // المشاية بعد التحميل
+      if (this.id === 'mazen') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.05, kind: 'gym' };   // كابتن جيم بيظهر على طول
       else match.startScene(this, this.id === 'ahmed' ? 'mirror' : null);
     }
     return true;
@@ -1135,12 +1135,12 @@ async function apkAvailable() {
 }
 
 /* شيتات إفكت الإصابة المرسومة (spark-light / heavy / ult / block / dust) */
-const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [], rock: [], dumbbell: [], treadmill: [] };
+const FXS = { ready: false, sparkLight: [], sparkHeavy: [], sparkUlt: [], sparkBlock: [], dust: [], faris: [], ziadWind: [], rock: [], dumbbell: [], treadmill: [], captain: [], trashcan: [], chair: [], human: [], meteor: [] };
 async function loadFXSheets() {
   try {
     const res = await fetch('assets/fx/index.json?v=' + BUILD, { cache: 'no-cache' });
     const j = await res.json();
-    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind', 'rock': 'rock', 'dumbbell': 'dumbbell', 'treadmill': 'treadmill' };
+    const map = { 'spark-light': 'sparkLight', 'spark-heavy': 'sparkHeavy', 'spark-ult': 'sparkUlt', 'spark-block': 'sparkBlock', 'dust': 'dust', 'faris': 'faris', 'ziadwind': 'ziadWind', 'rock': 'rock', 'dumbbell': 'dumbbell', 'treadmill': 'treadmill', 'captain': 'captain', 'trashcan': 'trashcan', 'chair': 'chair', 'human': 'human', 'meteor': 'meteor' };
     for (const [slug, def] of Object.entries(j)) {
       const key = map[slug];
       if (!key) continue;
@@ -1670,9 +1670,12 @@ class FoxShot {
 }
 
 /* ---------- حجر داكي (بروجيكتايل بقوس) ---------- */
+const THROW_KINDS = ['rock', 'chair', 'trashcan', 'human'];
+const THROW_SIZE = { rock: 78, chair: 104, trashcan: 96, human: 132 };
 class Rock {
-  constructor(owner) {
+  constructor(owner, kind) {
     this.owner = owner;
+    this.kind = kind || 'rock';
     this.facing = owner.facing;
     this.x = owner.x + owner.facing * 84;
     this.y = owner.y - owner.bodyH * 0.78;
@@ -1718,16 +1721,17 @@ class Rock {
     if (this.x < -90 || this.x > VW + 90 || this.t > 3) this.dead = true;
   }
   draw(ctx) {
-    const set = FXS.rock;
+    const set = FXS[this.kind] || FXS.rock;
     ctx.save();
     ctx.translate(this.x, this.y);
     if (this.facing < 0) ctx.scale(-1, 1);
     ctx.imageSmoothingEnabled = false;
     if (set && set.length) {
       const im = set[Math.floor(this.t * (set.fps || 14)) % set.length];
-      const size = 92;
+      const size = THROW_SIZE[this.kind] || 92;
+      const hh = size * (im.height / im.width);
       ctx.rotate(this.spin * 0.5);
-      ctx.drawImage(im, -size / 2, -size / 2, size, size);
+      ctx.drawImage(im, -size / 2, -hh / 2, size, hh);
     } else {
       ctx.fillStyle = '#8f8a83'; ctx.strokeStyle = '#1b1a22'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, 26, 0, 7); ctx.fill(); ctx.stroke();
@@ -1807,7 +1811,7 @@ class Meteor {
     }
   }
   draw(ctx) {
-    const set = FXS.rock;
+    const set = (FXS.meteor && FXS.meteor.length) ? FXS.meteor : FXS.rock;
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.imageSmoothingEnabled = false;
@@ -2070,7 +2074,7 @@ class Match {
   spawnCat(f) { this.cats.push(new Cat(f)); }
   spawnFox(f) { this.cats.push(new FoxShot(f)); }
   spawnCode(f) { this.cats.push(new CodeShot(f)); }
-  spawnRock(f) { this.cats.push(new Rock(f)); }
+  spawnRock(f) { this.cats.push(new Rock(f, THROW_KINDS[Math.floor(Math.random() * THROW_KINDS.length)])); }
   spawnDumbbell(f) { this.cats.push(new Dumbbell(f)); }
   spawnMeteor(f) {
     const opp = f === this.p1 ? this.p2 : this.p1;
@@ -2083,8 +2087,8 @@ class Match {
     if (!PROPS.ready || !kind) return;
     if (kind === 'truck' && !PROPS.truckRam.length) return;
     if (kind === 'mirror' && !PROPS.mirror.length) return;
-    if (kind === 'treadmill' && !(FXS.treadmill && FXS.treadmill.length)) return;
-    this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: kind === 'truck' ? 1.15 : (kind === 'treadmill' ? 1.25 : 1.9), hit: false });
+    if (kind === 'gym' && !(FXS.captain && FXS.captain.length)) return;
+    this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: kind === 'truck' ? 1.15 : (kind === 'gym' ? 2.45 : 1.9), hit: false });
   }
   updateScenes(dt) {
     for (const sc of this.scenes) {
@@ -2103,14 +2107,15 @@ class Match {
             spawnRing(o.x, o.y - o.bodyH * 0.5, '255,160,60', 12, 190, 0.4);
           }
         }
-      } else if (sc.kind === 'treadmill') {
-        if (!sc.hit && k >= 0.5) {
+      } else if (sc.kind === 'gym') {
+        if (!sc.hit && k >= 0.56) {
           sc.hit = true;
           const f = sc.owner, o = sc.target;
           if (o && o.state !== 'ko') {
-            o.takeHit({ dmg: ATK.ultimate.dmg, hitstun: 0.75, knock: 470, launch: 380, meter: 0, ult: true }, f, false);
+            o.takeHit({ dmg: ATK.ultimate.dmg, hitstun: 1.15, knock: 40, launch: 520, meter: 0, ult: true }, f, false);
             f.meter = clamp(f.meter + 8, 0, 100);
-            o.setCar(0.42); o.setDown(1.92);
+            o.vx = 0; o.vy = 0;                 // بينزل في مكانه تحت الماكينة
+            o.setCar(0.42); o.setDown(1.9);     // وقعة على الأرض على طول
             this.shake = 22; this.shakeT = 0.3;
             spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 26, '255,170,80');
             spawnRing(o.x, o.y - o.bodyH * 0.5, '255,170,80', 12, 190, 0.4);
@@ -2178,42 +2183,54 @@ class Match {
         ctx.globalAlpha = k > 0.9 ? clamp((1 - k) / 0.1, 0, 1) : 1;
         ctx.drawImage(im, -w / 2, -h, w, h);
         ctx.restore();
-      } else if (sc.kind === 'treadmill') {
+      } else if (sc.kind === 'gym') {
         const f = sc.owner, o = sc.target;
-        const set = FXS.treadmill;
-        if (!set || !set.length) continue;
-        const im = set[0];
-        const th = 300, tw = th * im.width / im.height;
-        const tx = o ? o.x : f.x + f.facing * 300;
-        const kHit = 0.5;
-        const xStart = f.x + f.facing * 120, xHit = tx - f.facing * 40, xEnd = tx + f.facing * 900;
-        const x = k <= kHit ? lerp(xStart, xHit, k / kHit) : lerp(xHit, xEnd, (k - kHit) / (1 - kHit));
-        if (!front) {
+        if (!front) continue;
+        // ١) كابتن جيم بيظهر جنب مازن و يقول جملته
+        if (k < 0.40 && FXS.captain && FXS.captain.length) {
+          const im = FXS.captain[0];
+          const ch = f.bodyH * 1.06, cw = ch * im.width / im.height;
+          const appear = clamp(k / 0.05, 0, 1);
+          const fade = k > 0.28 ? clamp((0.40 - k) / 0.11, 0, 1) : 1;
+          const cx = f.x - f.facing * (cw * 0.52 + (1 - appear) * 45);
           ctx.save();
-          ctx.globalAlpha = k > 0.9 ? clamp((1 - k) / 0.1, 0, 1) : 1;
-          ctx.translate(x, GROUND + 6);
+          ctx.globalAlpha = appear * fade;
+          ctx.translate(cx, GROUND + 4);
           ctx.scale(f.facing > 0 ? 1 : -1, 1);
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(im, -tw / 2, -th, tw, th);
+          ctx.drawImage(im, -cw / 2, -ch, cw, ch);
           ctx.restore();
+          if (k > 0.045 && k < 0.31) {
+            const txt = 'هتتمرن غصب!';
+            const bx = cx + f.facing * 10, by = GROUND - ch - 14;
+            ctx.save();
+            ctx.font = 'bold 30px Cairo, Tahoma, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const pad = 18, bw = ctx.measureText(txt).width + pad * 2, bh = 54;
+            const bx0 = bx - bw / 2, by0 = by - bh;
+            ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = '#1b1a22'; ctx.lineWidth = 4;
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(bx0, by0, bw, bh, 16); else ctx.rect(bx0, by0, bw, bh);
+            ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(bx - 14, by0 + bh - 1); ctx.lineTo(bx + 2, by0 + bh + 22); ctx.lineTo(bx + 18, by0 + bh - 1); ctx.closePath();
+            ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill(); ctx.strokeStyle = '#1b1a22'; ctx.stroke();
+            ctx.fillStyle = '#141018';
+            ctx.fillText(txt, bx, by0 + bh / 2 + 2);
+            ctx.restore();
+          }
         }
-        if (front && k < 0.66) {
-          // بالونة كلام: مازن بيقول جملته
-          const txt = 'التمرين خلص!';
-          const bx = f.x + f.facing * 6, by = f.y - f.bodyH - 30;
+        // ٢) الماكينة بتنزل من فوق على الخصم
+        if (k >= 0.34 && FXS.treadmill && FXS.treadmill.length) {
+          const im = FXS.treadmill[0];
+          const th = 300, tw = th * im.width / im.height;
+          const tx = o ? o.x : f.x + f.facing * 300;
+          const p = clamp((k - 0.34) / 0.22, 0, 1);
+          const y = lerp(GROUND - 640, GROUND + 4, Math.pow(p, 1.5));
           ctx.save();
-          ctx.font = 'bold 30px Cairo, Tahoma, sans-serif';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          const pad = 18, bw = ctx.measureText(txt).width + pad * 2, bh = 54;
-          const bx0 = bx - bw / 2, by0 = by - bh;
-          ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = '#1b1a22'; ctx.lineWidth = 4;
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(bx0, by0, bw, bh, 16); else ctx.rect(bx0, by0, bw, bh);
-          ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(bx - 14, by0 + bh - 1); ctx.lineTo(bx + 2, by0 + bh + 22); ctx.lineTo(bx + 18, by0 + bh - 1); ctx.closePath();
-          ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill(); ctx.strokeStyle = '#1b1a22'; ctx.stroke();
-          ctx.fillStyle = '#141018';
-          ctx.fillText(txt, bx, by0 + bh / 2 + 2);
+          ctx.translate(tx, y);
+          ctx.rotate((1 - p) * 0.20);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(im, -tw / 2, -th, tw, th);
           ctx.restore();
         }
       } else if (sc.kind === 'mirror') {
