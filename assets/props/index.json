@@ -1,0 +1,238 @@
+{
+ "barrel": {
+  "air": [
+   {
+    "file": "barrel/air-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "barrel/air-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "break": [
+   {
+    "file": "barrel/break-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "barrel/break-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "barrel/break-2.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "hold": [
+   {
+    "file": "barrel/hold-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "stand": [
+   {
+    "file": "barrel/stand-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ]
+ },
+ "bottle": {
+  "air": [
+   {
+    "file": "bottle/air-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "bottle/air-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "break": [
+   {
+    "file": "bottle/break-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "bottle/break-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "bottle/break-2.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "hold": [
+   {
+    "file": "bottle/hold-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "stand": [
+   {
+    "file": "bottle/stand-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ]
+ },
+ "chair": {
+  "air": [
+   {
+    "file": "chair/air-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "chair/air-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "break": [
+   {
+    "file": "chair/break-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "chair/break-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "chair/break-2.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "hold": [
+   {
+    "file": "chair/hold-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "stand": [
+   {
+    "file": "chair/stand-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ]
+ },
+ "rock": {
+  "air": [
+   {
+    "file": "rock/air-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "rock/air-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "break": [
+   {
+    "file": "rock/break-0.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "rock/break-1.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   },
+   {
+    "file": "rock/break-2.webp",
+    "ax": 128,
+    "ay": 128,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "hold": [
+   {
+    "file": "rock/hold-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ],
+  "stand": [
+   {
+    "file": "rock/stand-0.webp",
+    "ax": 128,
+    "ay": 248,
+    "w": 256,
+    "h": 256
+   }
+  ]
+ }
+}

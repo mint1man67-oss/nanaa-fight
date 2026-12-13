@@ -226,6 +226,21 @@ async function loadCodeArt() {
 
 // أصول مشاهد: مراية أحمد و عربية فوكس (assets/fx/props.json)
 const PROPS = { mirror: [], truckRam: [], truckWin: [], ready: false };
+const PROPSET = { ready: false };
+async function loadPropSet() {
+  try {
+    const j = await (await fetch('assets/props/index.json')).json();
+    const load = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/props/' + src; });
+    for (const [kind, states] of Object.entries(j)) {
+      PROPSET[kind] = {};
+      for (const [st, frames] of Object.entries(states)) {
+        const imgs = await Promise.all(frames.map(f => load(f.file)));
+        PROPSET[kind][st] = frames.map((f, i) => ({ img: imgs[i], ax: f.ax, ay: f.ay, w: f.w, h: f.h })).filter(f => f.img);
+      }
+    }
+    PROPSET.ready = true;
+  } catch (e) { PROPSET.ready = false; }
+}
 async function loadProps() {
   const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
   try {
@@ -273,6 +288,7 @@ async function loadAssets(onProgress) {
   await loadCodeArt();
   await loadProps();
   await loadFXSheets();
+  await loadPropSet();
   onProgress(1);
 }
 
@@ -1338,6 +1354,7 @@ class Match {
       f.act = null;
     }
     this.cats.length = 0;
+    this.spawnProps();
     this.timer = 99;
     this.fin = null;                     // مشهد الفتاليتي/الفريندشيب
     this.finPrompted = false;
@@ -1393,6 +1410,81 @@ class Match {
       this.fin = null;
       this.finMessage = f.kind === 'fatality' ? 'فتاليتي' : 'فريندشيب — كسب ودي';
       this.endRound(w);
+    }
+  }
+
+  /* عناصر المرحلة اللي بتترمي */
+  spawnProps() {
+    this.props = [];
+    if (!PROPSET.ready) return;
+    const kinds = [['chair', 'rock'], ['barrel', 'bottle'], ['chair', 'bottle'], ['barrel', 'rock']];
+    const idx = Math.max(0, (ASSETS.stages || []).findIndex(s => s.id === (this.stage && this.stage.id)));
+    const pick = kinds[idx % kinds.length];
+    const xs = [250, 1030];
+    pick.forEach((kind, i) => {
+      if (!PROPSET[kind]) return;
+      this.props.push({ kind, state: 'stand', x: xs[i], y: GROUND, t: 0, vx: 0, vy: 0, owner: null, face: 1 });
+    });
+  }
+  tryGrab(f) {
+    if (!this.props) return;
+    // بيرمي اللي في إيده
+    const held = this.props.find(p => p.state === 'held' && p.owner === f);
+    if (held) {
+      held.state = 'air'; held.vx = f.facing * 780; held.vy = -300; held.t = 0;
+      held.owner = f; held.face = f.facing;
+      SFX.play('dash');
+      return;
+    }
+    if (!f.onGround) return;
+    const near = this.props.find(p => p.state === 'stand' && Math.abs(p.x - f.x) < 95);
+    if (near) { near.state = 'held'; near.owner = f; SFX.play('ui'); }
+  }
+  updateProps(dt) {
+    if (!this.props) return;
+    for (const p of this.props) {
+      p.t += dt;
+      if (p.state === 'held') {
+        const o = p.owner;
+        if (!o || o.state === 'ko' || o.dead) { p.state = 'stand'; p.owner = null; continue; }
+        p.x = o.x + o.facing * 26; p.y = o.y - o.bodyH * 0.5;
+      } else if (p.state === 'air') {
+        p.vy += 1600 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        const opp = p.owner === this.p1 ? this.p2 : this.p1;
+        const hb = opp.hurtbox();
+        if (opp.state !== 'ko' && rectHit({ x: p.x - 34, y: p.y - 34, w: 68, h: 68 }, hb)) {
+          const dmg = opp.takeHit({ dmg: 14, hitstun: 0.5, knock: 320, launch: 260, meter: 12, blockstun: 0.2 }, p.owner, opp.blocking);
+          this.onHit(p.owner, opp, { dmg: 14, heavy: true }, dmg, hb);
+          p.state = 'break'; p.t = 0;
+        } else if (p.y >= GROUND) { p.y = GROUND; p.state = 'break'; p.t = 0; }
+        else if (p.x < 40 || p.x > VW - 40) { p.state = 'break'; p.t = 0; }
+      } else if (p.state === 'break') {
+        if (p.t > 3 / 8) { p.state = 'gone'; }
+      }
+    }
+    this.props = this.props.filter(p => p.state !== 'gone');
+  }
+  drawProps(ctx, layer = 'back') {
+    if (!this.props) return;
+    for (const p of this.props) {
+      const front = (p.state === 'held' || p.state === 'air');
+      if ((layer === 'front') !== front) continue;
+      const set = PROPSET[p.kind] && (PROPSET[p.kind][p.state === 'gone' ? 'break' : p.state]);
+      if (!set || !set.length) continue;
+      let fr;
+      if (p.state === 'air') fr = set[Math.floor(p.t * 12) % set.length];
+      else if (p.state === 'break') fr = set[Math.min(set.length - 1, Math.floor(p.t * 8))];
+      else fr = set[0];
+      if (!fr) continue;
+      const h = p.state === 'held' ? 150 : 196;
+      const w = h * fr.w / fr.h;
+      const bx = p.x - (fr.ax / fr.w) * w;
+      const by = p.state === 'air' || p.state === 'break' ? p.y - (fr.ay / fr.h) * h : p.y - h;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (p.state === 'air') { ctx.translate(p.x, p.y); ctx.rotate(p.t * 9 * (p.face || 1)); ctx.drawImage(fr.img, -w / 2, -h / 2, w, h); }
+      else ctx.drawImage(fr.img, bx, by, w, h);
+      ctx.restore();
     }
   }
 
@@ -1659,6 +1751,7 @@ class Match {
         this.updateDrowns(dt);
         this.updateScenes(dt);
         this.updateFinisher(dt);
+        this.updateProps(dt);
         this.cats = this.cats.filter(c => !c.dead);
 
         this.timer -= dt;
@@ -1722,6 +1815,7 @@ class Match {
       ctx.translate(rnd(-this.shake, this.shake) * 0.5, rnd(-this.shake, this.shake) * 0.4);
     }
     drawStage(ctx, t, this.stage);
+    this.drawProps(ctx, 'back');   // العناصر الواقفة على الأرض
 
     // انعكاس
     ctx.save();
@@ -1734,6 +1828,7 @@ class Match {
       ctx.restore();
     }
     ctx.restore();
+    this.drawProps(ctx, 'front');   // اللي في الإيد و اللي في الهوا قدام اللاعبين
     const fade = ctx.createLinearGradient(0, GROUND, 0, VH);
     fade.addColorStop(0, 'rgba(13,4,19,0.15)');
     fade.addColorStop(0.6, 'rgba(13,4,19,0.85)');
@@ -2059,9 +2154,9 @@ function bindSettingsUI() {
 /* ---------- الإدخال ---------- */
 const KEYS = {
   KeyA: [0, 'left'], KeyD: [0, 'right'], KeyW: [0, 'up'], KeyS: [0, 'down'],
-  KeyF: [0, 'light'], KeyG: [0, 'special1'], KeyH: [0, 'special2'], KeyR: [0, 'ult'], KeyQ: [0, 'dash'],
+  KeyF: [0, 'light'], KeyG: [0, 'special1'], KeyH: [0, 'special2'], KeyR: [0, 'ult'], KeyQ: [0, 'dash'], KeyE: [0, 'grab'],
   ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'], ArrowUp: [1, 'up'], ArrowDown: [1, 'down'],
-  KeyK: [1, 'light'], KeyL: [1, 'special1'], Semicolon: [1, 'special2'], KeyO: [1, 'ult'], KeyI: [1, 'dash']
+  KeyK: [1, 'light'], KeyL: [1, 'special1'], Semicolon: [1, 'special2'], KeyO: [1, 'ult'], KeyI: [1, 'dash'], Comma: [1, 'grab']
 };
 const TOUCH_CAPABLE = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer: coarse)').matches;
 let TOUCH = TOUCH_CAPABLE;
@@ -2085,6 +2180,7 @@ window.addEventListener('keydown', e => {
   if (act === 'left' || act === 'right' || act === 'down') { f.input[act] = true; return; }
   if (act === 'up') { f.input.up = true; return; }
   if (e.repeat) return;
+  if (act === 'grab') { if (window.__game && window.__game.match) window.__game.match.tryGrab(f); return; }
   if (act === 'dash') f.request('dash');
   else if (act === 'light') f.request(f.isAttacking() && f.act && f.act.data.cancel ? f.act.data.cancel[0] : 'punch1');
   else f.request(act);

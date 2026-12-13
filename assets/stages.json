@@ -13,20 +13,26 @@
  },
  {
   "id": "stage-1-street",
-  "name": "شارع الحواري بالليل",
+  "name": "شارع وسط البلد بالليل",
   "image": "assets/stages/stage-1-street.webp",
   "ground": 667
  },
  {
   "id": "stage-2-roof",
-  "name": "سطح العمارة وقت الغروب",
+  "name": "سطح العمارة",
   "image": "assets/stages/stage-2-roof.webp",
   "ground": 638
  },
  {
   "id": "stage-3-cafe",
-  "name": "قهوة بلدي من جوّه",
+  "name": "قهوة بلدي",
   "image": "assets/stages/stage-3-cafe.webp",
+  "ground": 655
+ },
+ {
+  "id": "stage-4-maidan",
+  "name": "الميدان",
+  "image": "assets/stages/stage-4-maidan.webp",
   "ground": 655
  }
 ]
