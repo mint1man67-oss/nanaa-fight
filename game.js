@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v7';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v8';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -99,7 +99,10 @@ const SFX = {
       src.start();
       return;
     }
-    if (name.slice(0, 6) === 'voice-') return;   // صوت شخصية لسه مااتسجلش: سكوت أنضف من نغمة غلط
+    if (name.slice(0, 6) === 'voice-') {   // صوت شخصية لسه مااتسجلش: نغمة مصنوعة بس أهدى
+      this.synth(name, Object.assign({}, opt, { gain: (opt.gain ?? 0.9) * 0.45 }));
+      return;
+    }
     this.synth(name, opt);
   },
 
