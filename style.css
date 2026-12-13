@@ -346,3 +346,4 @@ body.portrait #rotatehint{display:none}
 #netConnect{margin-top:4px}
 .net-role{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .net-role.hidden{display:none}
+.net-row b.big{font-size:clamp(18px,2.6vw,26px);letter-spacing:.5px}

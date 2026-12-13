@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v22';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v23';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -2211,6 +2211,7 @@ function netHostBegin() {
   if (!NET.hostChar) return;
   const pool = Object.keys(ASSETS.roster).filter(x => x !== NET.hostChar);
   NET.guestChar = NET.guestChar || pick(pool);
+  if (NET.readyTimer) { clearInterval(NET.readyTimer); NET.readyTimer = null; }   // الماتش بدأ: بلاش بولينج
   netSend({ t: 'start', stage: SETTINGS.stage || 'random', chars: [NET.hostChar, NET.guestChar] });
   UI.picks = [NET.hostChar, NET.guestChar];
   UI.mode = 'net';
@@ -2276,9 +2277,20 @@ function netRefresh() {
   const addr = info.ip ? (info.ip + (info.port ? ':' + info.port : '')) : '';
   const url = addr || info.url || '';
   const ready = info.ready === true && !!url;
-  if (urlEl) urlEl.textContent = ready ? url : (NET.role === 'host' ? '—' : '');
-  if (qrEl && ready && addr && !qrEl.dataset.url && NET.bridge && NET.bridge.qr) {
-    try { qrEl.src = NET.bridge.qr(addr); qrEl.dataset.url = addr; } catch (e) { }
+  // لو الشبكة وقعت بعد ما كانت جاهزة: نرجّع «بجهّز الشبكة» و نمسح اللينك القديم
+  if (!ready) { NET.wasReady = false; delete (qrEl && qrEl.dataset || {}).url; }
+  if (urlEl) {
+    urlEl.textContent = ready ? url : (NET.role === 'host' ? '—' : '');
+    urlEl.classList.toggle('big', ready && !(qrEl && qrEl.dataset.url));
+  }
+  if (qrEl) {
+    if (!ready) { qrEl.removeAttribute('src'); qrEl.dataset.url = ''; qrEl.style.display = 'none'; }
+    else if (addr && !qrEl.dataset.url && NET.bridge && typeof NET.bridge.qr === 'function') {
+      let src = '';
+      try { src = NET.bridge.qr(addr) || ''; } catch (e) { src = ''; }
+      if (src) { qrEl.src = src; qrEl.dataset.url = addr; qrEl.style.display = 'block'; }
+      else { qrEl.style.display = 'none'; qrEl.dataset.url = ''; }   // qr مش موجود: نخفي الصورة و نكبّر اللينك
+    }
   }
   const label = NET.status === 'error' ? (NET.err || 'الاتصال قطع — ارجع و ابدأ من جديد')
     : NET.status === 'ready' ? 'جاهز — يلا نلعب'
@@ -2384,8 +2396,7 @@ function netPollReady() {
     if (NET.bridge && typeof NET.bridge.info === 'function') {
       try { NET.info = NET.bridge.info() || NET.info; } catch (e) { }
     }
-    netRefresh();
-    if (NET.info && NET.info.ready === true) { clearInterval(NET.readyTimer); NET.readyTimer = null; }
+    netRefresh();   // بنفضل نسأل: لو الشبكة وقعت بعد ما كانت جاهزة نرجّع «بجهّز الشبكة»
   };
   tick();
   NET.readyTimer = setInterval(tick, 700);
