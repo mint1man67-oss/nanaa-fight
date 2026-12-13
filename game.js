@@ -2455,14 +2455,23 @@ function updateHUD() {
     th.classList.toggle('hidden', !match.training);
     if (match.training) {
       const p1 = match.p1;
-      const mv = p1.state === 'attack' && p1.act ? p1.act.name : (p1.lastMoveName || '—');
-      const reg = (ASSETS.reg[p1.id] || {})[mv];
-      const a = ATK[mv];
+      const mv = p1.state === 'attack' && p1.act ? p1.act.name : (p1.lastMoveName || p1.move || 'idle');
+      const R = ASSETS.reg[p1.id] || {};
+      const REGALIAS = { special2m: 'special2' };   // مفيش تايمنج مستقل للحركة دي، بتاخد تايمنج مهارة ٢
+      const reg = R[mv] || R[REGALIAS[mv]] || null;
+      const a = ATK[mv] || null;
+      // الفريمات = مدة الكليب على 60 فريم/ثانية (مش الميلي ثانية)
       let fr = '—';
-      if (reg && a) {
-        const dur = reg.dur || 300;
-        const su = Math.round(dur * a.win[0]), ac = Math.round(dur * (a.win[1] - a.win[0])), rc = dur - su - ac;
-        fr = `${su}/${ac}/${rc}`;
+      if (reg) {
+        const total = Math.max(1, Math.round((reg.dur || 300) / 1000 * 60));
+        if (a) {
+          const su = Math.round(total * a.win[0]);
+          const ac = Math.max(1, Math.round(total * (a.win[1] - a.win[0])));
+          const rc = Math.max(0, total - su - ac);
+          fr = `${su}/${ac}/${rc}`;
+        } else {
+          fr = String(total);   // حركة مش هجومية: طول الكليب بالفريمات
+        }
       }
       $('#trMove').textContent = MV_LABEL[mv] || mv;
       $('#trFrames').textContent = fr;
