@@ -1987,7 +1987,7 @@ function saveSettings() {
   try { localStorage.setItem(SKEY, JSON.stringify(SETTINGS)); } catch (e) { }
 }
 
-const UI = { mode: 'cpu', picks: [null, null], turn: 0, hover: null, screen: 'loading' };
+const UI = { mode: 'cpu', picks: [null, null], turn: 0, hover: null, screen: 'loading', tower: { level: 1, max: 8, active: false } };
 
 const screens = {};
 function showScreen(name) {
@@ -2360,10 +2360,16 @@ function startMatch() {
   { const tb = document.querySelector('.tbtn.atk.a3');
     if (tb) { const id0 = UI.picks[0]; const pt = id0 ? ((ASSETS.reg[id0].special2 || {}).proj || PROJ_TYPE[id0] || ((ASSETS.reg[id0].special2 || {}).src === 'catthrow' ? 'cat' : null)) : null;
       tb.textContent = PROJ_LABEL[pt] || 'مهارة ٢'; } }
+  if (UI.mode === 'tower') {
+    const pool = Object.keys(ASSETS.roster).filter(id => id !== UI.picks[0]);
+    UI.picks[1] = pool[Math.floor(Math.random() * pool.length)];
+    const lv = UI.tower.level;
+    SETTINGS.diff = lv <= 3 ? 'easy' : lv <= 6 ? 'normal' : 'hard';
+  }
   if (!UI.picks[0] || !UI.picks[1]) return;
   match = new Match({
     p1: UI.picks[0], p2: UI.picks[1], mode: UI.mode,
-    difficulty: SETTINGS.diff, rounds: SETTINGS.rounds, stage: SETTINGS.stage
+    difficulty: SETTINGS.diff, rounds: UI.mode === 'tower' ? 1 : SETTINGS.rounds, stage: SETTINGS.stage
   });
   $('#name1').textContent = match.p1.name;
   $('#name2').textContent = match.p2.name;
@@ -2381,6 +2387,26 @@ function startMatch() {
 function onMatchOver(m) {
   setTimeout(() => {
     if (!match || match !== m) return;
+    if (UI.mode === 'tower') {
+      const best = parseInt(localStorage.getItem('nanaa-tower-best') || '0', 10);
+      if (m.result === 'p1' && UI.tower.level < UI.tower.max) {
+        UI.tower.level++;
+        if (UI.tower.level > best) localStorage.setItem('nanaa-tower-best', String(UI.tower.level));
+        $('#resultTitle').textContent = `عدّيت المرحلة ${UI.tower.level - 1}`;
+        $('#resultSub').textContent = `المرحلة الجاية ${UI.tower.level} من ${UI.tower.max} — صعوبة أعلى`;
+        showScreen('result');
+        setTimeout(() => { if (UI.mode === 'tower') startMatch(); }, 1800);
+        return;
+      }
+      const reached = m.result === 'p1' ? UI.tower.max : UI.tower.level;
+      if (reached > best) localStorage.setItem('nanaa-tower-best', String(reached));
+      $('#resultTitle').textContent = m.result === 'p1' ? 'خلصت التاور!' : `وصلت للمرحلة ${reached}`;
+      $('#resultSub').textContent = `أفضل نتيجة: المرحلة ${Math.max(best, reached)} من ${UI.tower.max}`;
+      UI.tower.level = 1;
+      showScreen('result');
+      MUSIC.play('menu');
+      return;
+    }
     const p1w = m.result === 'p1', p2w = m.result === 'p2';
     $('#resultTitle').textContent = m.result === 'draw' ? 'تعادل' : `${p1w ? m.p1.name : m.p2.name} كسب`;
     $('#resultSub').textContent = `${m.p1.name} ${m.wins[0]} — ${m.wins[1]} ${m.p2.name}`;
@@ -2578,6 +2604,7 @@ async function boot() {
   }));
   $$('.mode').forEach(b => b.addEventListener('click', () => {
     UI.mode = b.dataset.mode;
+    if (UI.mode === 'tower') { UI.tower.level = 1; UI.tower.active = true; }
     $$('.mode').forEach(x => x.classList.toggle('active', x === b));
     UI.picks = [null, null]; UI.turn = 0;
     renderSelect(); SFX.play('ui');
