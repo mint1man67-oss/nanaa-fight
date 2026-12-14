@@ -39,7 +39,7 @@ window.__ikemenBootLog = [];
 		// first played. ?eager=1 forces the old full download (debug/escape
 		// hatch); hosts without HTTP Range support fall back to it anyway.
 		let mode = "eager";
-		if (new URLSearchParams(location.search).get("eager") === "1") {
+		if (true) {   // أحا فايت: تحميل كل المحتوى قبل البوت دايماً (يمنع وقفة NEXT MATCH)
 			setStatus("Downloading content…");
 			await mountZip("content.zip", "/ikemen", dlProgress);
 			console.log("fs: eager mode forced (?eager=1)");
