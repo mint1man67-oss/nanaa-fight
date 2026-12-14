@@ -20,7 +20,12 @@ if os.path.exists(out): os.remove(out)
 z = zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6)
 def walk(base, sub, skip_manifest=False):
     p = os.path.join(root, base, sub)
-    for dp, _, fs in os.walk(p):
+    for dp, dns, fs in os.walk(p):
+        for d in dns:   # Ikemen needs explicit directory entries in the zip
+            full = os.path.join(dp, d)
+            rel = os.path.relpath(full, os.path.join(root, base)) + '/'
+            if '.git' in rel: continue
+            z.writestr(zipfile.ZipInfo(rel), b'')
         for f in fs:
             full = os.path.join(dp, f)
             rel = os.path.relpath(full, os.path.join(root, base))
@@ -31,6 +36,7 @@ for d in ['data', 'external', 'font']:
     walk('engine', d)
 for d in os.listdir(os.path.join(root, 'content')):
     if os.path.isdir(os.path.join(root, 'content', d)):
+        z.writestr(zipfile.ZipInfo(d + '/'), b'')
         walk('content', d, skip_manifest=True)
 z.close()
 print('content.zip:', round(os.path.getsize(out) / 1048576, 1), 'MB')
