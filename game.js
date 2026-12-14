@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v47';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v48';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -503,6 +503,7 @@ async function loadAssets(onProgress) {
   ASSETS.artPromise = (async () => {
     let done = 0;
     await Promise.all(ids.map(async id => {
+      if (!roster[id].atlas) { done++; onProgress(0.35 + 0.5 * (done / ids.length)); return; }   // شخصية بفريمات بس: مفيش أطلس تتحمّل
       const img = await loadImage(roster[id].atlas, { timeout: 12000, retries: 2 });
       if (img) ASSETS.chars[id] = img;
       done++; onProgress(0.35 + 0.5 * (done / ids.length));

@@ -108,7 +108,7 @@
   "id": "mazen",
   "name": "مازن",
   "h": 170,
-  "atlas": "assets/chars/mazen.webp",
+  "atlas": null,
   "portrait": "assets/portraits/mazen.webp",
   "selPortrait": "assets/portraits/select/mazen.webp"
  }
