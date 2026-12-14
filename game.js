@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v48';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v49';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -3463,6 +3463,8 @@ function applySettings() {
   MUSIC.setVolume(SETTINGS.volume * 0.55);
 }
 function bindSettingsUI() {
+  const bt = $('#buildTag');
+  if (bt) bt.textContent = BUILD + ' · ' + (isNativeApp() ? 'تطبيق' : 'متصفح');
   bindSeg('#setSound', 'sound', v => v === 'on');
   bindSeg('#setMusic', 'music', v => v === 'on');
   bindSeg('#setDiff', 'diff');

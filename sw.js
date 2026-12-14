@@ -1,5 +1,5 @@
 /* Service worker: اللعبة تتحمل كاملة بعد أول زيارة و تشتغل من غير نت */
-const CACHE = 'nanaa-fight-v48';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
+const CACHE = 'nanaa-fight-v49';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
 const ASSETS = [
 "assets/audio/intro-nanaa.mp3",
 "assets/audio/voices/ahmed-combo.mp3",
@@ -88,6 +88,7 @@ const ASSETS = [
 "assets/audio/voices/voice-ahmed-win-v3.mp3",
 "assets/audio/voices/voice-daki-select-v2.mp3",
 "assets/audio/voices/mazen-select.mp3",
+"net-native.js",
 "assets/audio/voices/voice-mazen-select-v2.mp3",
 "assets/audio/voices/voice-mazen-select-v3.mp3",
 "assets/audio/voices/mazen-win.mp3",

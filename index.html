@@ -283,6 +283,10 @@
             <label>المقدمة</label>
             <button class="btn px" id="btnIntroAgain">شوف المقدمة تاني</button>
           </div>
+          <div class="set-row">
+            <label>الإصدار</label>
+            <span id="buildTag" style="color:#8fbf95;font-size:13px">—</span>
+          </div>
         </div>
         <details class="set-fins">
           <summary>قايمة الحركات و الأرقام</summary>
@@ -360,7 +364,8 @@
   </div>
 </div>
 <script src="assets/inline.js"></script>
-  <script src="game.js"></script>
+  <script src="net-native.js"></script>
+    <script src="game.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
