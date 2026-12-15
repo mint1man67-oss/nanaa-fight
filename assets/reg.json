@@ -3682,5 +3682,277 @@
    "ar": "friend",
    "src": "friend"
   }
+ },
+ "abdelrahman": {
+  "death": {
+   "row": 0,
+   "fps": 10,
+   "loop": false,
+   "frame_ms": [
+    100
+   ],
+   "dur": 100,
+   "dx": [
+    0
+   ],
+   "ar": "death",
+   "src": "death"
+  },
+  "down": {
+   "row": 1,
+   "fps": 10,
+   "loop": false,
+   "frame_ms": [
+    100
+   ],
+   "dur": 100,
+   "dx": [
+    0
+   ],
+   "ar": "down",
+   "src": "down"
+  },
+  "hitcar": {
+   "row": 2,
+   "fps": 14,
+   "loop": false,
+   "frame_ms": [
+    71,
+    71
+   ],
+   "dur": 142,
+   "dx": [
+    0,
+    0
+   ],
+   "ar": "hitcar",
+   "src": "hitcar"
+  },
+  "idle": {
+   "row": 3,
+   "fps": 7,
+   "loop": true,
+   "frame_ms": [
+    143,
+    143
+   ],
+   "dur": 286,
+   "dx": [
+    0,
+    0
+   ],
+   "ar": "idle",
+   "src": "idle"
+  },
+  "jump": {
+   "row": 4,
+   "fps": 12,
+   "loop": false,
+   "frame_ms": [
+    83,
+    83,
+    83,
+    83
+   ],
+   "dur": 332,
+   "dx": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ar": "jump",
+   "src": "jump"
+  },
+  "mirror-in": {
+   "row": 5,
+   "fps": 14,
+   "loop": false,
+   "frame_ms": [
+    71
+   ],
+   "dur": 71,
+   "dx": [
+    0
+   ],
+   "ar": "mirror-in",
+   "src": "mirror-in"
+  },
+  "mirror-out": {
+   "row": 6,
+   "fps": 14,
+   "loop": false,
+   "frame_ms": [
+    71
+   ],
+   "dur": 71,
+   "dx": [
+    0
+   ],
+   "ar": "mirror-out",
+   "src": "mirror-out"
+  },
+  "mobility": {
+   "row": 7,
+   "fps": 14,
+   "loop": false,
+   "frame_ms": [
+    71
+   ],
+   "dur": 71,
+   "dx": [
+    0
+   ],
+   "ar": "mobility",
+   "src": "mobility"
+  },
+  "punch1": {
+   "row": 8,
+   "fps": 14.3,
+   "loop": false,
+   "frame_ms": [
+    70,
+    70,
+    70,
+    70
+   ],
+   "dur": 280,
+   "dx": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ar": "punch1",
+   "src": "punch1"
+  },
+  "punch2": {
+   "row": 9,
+   "fps": 14.3,
+   "loop": false,
+   "frame_ms": [
+    70,
+    70,
+    70,
+    70
+   ],
+   "dur": 280,
+   "dx": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ar": "punch2",
+   "src": "punch2"
+  },
+  "punch3": {
+   "row": 10,
+   "fps": 9.5,
+   "loop": false,
+   "frame_ms": [
+    105,
+    105,
+    105,
+    105
+   ],
+   "dur": 420,
+   "dx": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ar": "punch3",
+   "src": "punch3"
+  },
+  "special1": {
+   "row": 11,
+   "fps": 14,
+   "loop": false,
+   "frame_ms": [
+    71,
+    71,
+    71
+   ],
+   "dur": 213,
+   "dx": [
+    0,
+    0,
+    0
+   ],
+   "ar": "special1",
+   "src": "special1"
+  },
+  "special2": {
+   "row": 12,
+   "fps": 14,
+   "loop": false,
+   "frame_ms": [
+    71,
+    71,
+    71
+   ],
+   "dur": 213,
+   "dx": [
+    0,
+    0,
+    0
+   ],
+   "ar": "special2",
+   "src": "special2"
+  },
+  "ultimate": {
+   "row": 13,
+   "fps": 7,
+   "loop": true,
+   "frame_ms": [
+    143,
+    143,
+    143
+   ],
+   "dur": 429,
+   "dx": [
+    0,
+    0,
+    0
+   ],
+   "ar": "ultimate",
+   "src": "ultimate"
+  },
+  "walk": {
+   "row": 14,
+   "fps": 13,
+   "loop": true,
+   "frame_ms": [
+    77,
+    77,
+    77,
+    77
+   ],
+   "dur": 308,
+   "dx": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ar": "walk",
+   "src": "walk"
+  },
+  "win": {
+   "row": 15,
+   "fps": 10,
+   "loop": true,
+   "frame_ms": [
+    100
+   ],
+   "dur": 100,
+   "dx": [
+    0
+   ],
+   "ar": "win",
+   "src": "win"
+  }
  }
 }

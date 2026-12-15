@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v49';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v50';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -537,7 +537,11 @@ const ATK = {
   special1fox:{ dmg: 14, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.38, blockstun: 0.22, knock: 300, meter: 12, sfx: 'special1', projectile: true, proj: 'fox', heavy: true, cd: 0.62 },   // فوكس: مهارة ١ = رمي الثعلب                      // مهارة ٢ لأي شخصية تانية
   ultimate: { dmg: 28, reach: 265, top: 265, bot: 0,  win: [0.364, 0.545], hitstun: 0.75, blockstun: 0.30, knock: 470, meter: 0,  sfx: 'ultimate', launch: 380, ult: true, heavy: true, cd: 0.80 },
   // داكي: الالتميت نيزك بينزل من السما على مكان الخصم (مش ضربة يد)
-  ultimateMeteor: { dmg: 30, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.85, blockstun: 0.32, knock: 520, meter: 0, sfx: 'ultimate', launch: 420, ult: true, heavy: true, meteor: true, projectile: true, cd: 0.90 }
+  ultimateMeteor: { dmg: 30, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.85, blockstun: 0.32, knock: 520, meter: 0, sfx: 'ultimate', launch: 420, ult: true, heavy: true, meteor: true, projectile: true, cd: 0.90 },
+  // عبد الرحمن (قدرات غوجو): كور طاقه أزرق و بنفسجي + Domain Expansion
+  special1abdel: { dmg: 13, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.45, blockstun: 0.22, knock: 320, meter: 12, sfx: 'special1', projectile: true, proj: 'orbBlue', heavy: true, cd: 0.58 },
+  special2abdel: { dmg: 15, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.45, blockstun: 0.22, knock: 340, meter: 12, sfx: 'special2', projectile: true, proj: 'orbPurple', heavy: true, cd: 0.66 },
+  ultimateDomain: { dmg: 34, reach: 0, top: 0, bot: 0, win: [3, 9], hitstun: 1.10, blockstun: 0.40, knock: 220, meter: 0, sfx: 'ultimate', launch: 360, ult: true, heavy: true, domain: true, cd: 0.95 }
 };
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
@@ -556,7 +560,8 @@ const REACH = {
   'ahmed':        { ultimate: 265, special1: 225, special2: 205 },
   'fox':          { ultimate: 280, special1: 220, special2: 200 },
   'livo':         { ultimate: 275, special1: 225, special2: 200 },
-  'daki':         { ultimate: 270, special1: 215, special2: 195 }
+  'daki':         { ultimate: 270, special1: 215, special2: 195 },
+  'abdelrahman':  { ultimate: 300, special1: 240, special2: 250 }
 };
 
 
@@ -576,7 +581,8 @@ const CH_STATS = {
   'ziad-mohamed': { dmg: 1.20, spd: 0.94, hp: 102, tag: 'أعلى ضرر' },
   'faris':        { dmg: 1.02, spd: 1.08, hp: 98,  tag: 'مدى بعيد' },
   'daki':         { dmg: 1.12, spd: 1.15, hp: 92,  tag: 'قوي و سريع' },
-  'mazen':        { dmg: 1.16, spd: 1.02, hp: 104, tag: 'ملاكم' }
+  'mazen':        { dmg: 1.16, spd: 1.02, hp: 104, tag: 'ملاكم' },
+  'abdelrahman':  { dmg: 1.10, spd: 1.04, hp: 98,  tag: 'قدرات غوجو' }
 };
 function chStats(id) { return CH_STATS[id] || { dmg: 1, spd: 1, hp: 100, tag: '' }; }
 
@@ -824,10 +830,15 @@ class Fighter {
 
   startAttack(name, opts = {}) {
     // مهارة ٢: القطة لنعنع بس، والباقي ضربة من أنيميشن الشخصية نفسها
-    const a = (name === 'ultimate' && this.id === 'daki') ? ATK.ultimateMeteor
-      : ((name === 'special2' && this.id === 'fox') ? ATK.special2fox
-        : ((name === 'special1' && this.id === 'fox') ? ATK.special1fox
-        : ((name === 'special2' && !this.projType) ? ATK.special2m : ATK[name])));
+    let a;
+    if (name === 'ultimate' && this.id === 'daki') a = ATK.ultimateMeteor;
+    else if (name === 'ultimate' && this.id === 'abdelrahman') a = ATK.ultimateDomain;
+    else if (name === 'special1' && this.id === 'abdelrahman') a = ATK.special1abdel;
+    else if (name === 'special2' && this.id === 'abdelrahman') a = ATK.special2abdel;
+    else if (name === 'special2' && this.id === 'fox') a = ATK.special2fox;
+    else if (name === 'special1' && this.id === 'fox') a = ATK.special1fox;
+    else if (name === 'special2' && !this.projType) a = ATK.special2m;
+    else a = ATK[name];
     if (!a) return false;
     if (!opts.chain && this.atkCD > 0) return false;     // لسه في الريكفري: مفيش ضربة جديدة
     if (a.ult && this.meter < 100) { SFX.play('ui'); return false; }
@@ -844,6 +855,7 @@ class Fighter {
     if (a.ult && match) {
       if (this.id === 'fox') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.9, kind: 'truck' };   // العربية بعد الحركة، مش معاها
       if (this.id === 'mazen') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.05, kind: 'gym' };   // كابتن جيم بيظهر على طول
+      if (this.id === 'abdelrahman') this.sceneDelay = { t: (this.moveLen || 0.5) * 0.30, kind: 'domain' };   // Domain Expansion
       else match.startScene(this, this.id === 'ahmed' ? 'mirror' : null);
     }
     return true;
@@ -851,6 +863,17 @@ class Fighter {
 
   startDash(dir) {
     if (this.dashCD > 0 || !this.onGround) return false;
+    if (this.id === 'abdelrahman') {          // تيليپورت: يختفي و يظهر ورا الخصم
+      this.state = 'dash'; this.setMove('mobility');
+      this.dashDir = dir; this.dashCD = 1.9; this.invuln = 0.30;
+      spawnRing(this.x, this.y - this.bodyH * 0.5, '150,90,255', 12, 150, 0.35);
+      const op = match ? (this === match.p1 ? match.p2 : match.p1) : null;
+      if (op) { const side = op.facing > 0 ? 1 : -1; this.x = clamp(op.x + side * 120, 160, VW - 160); this.facing = op.x >= this.x ? 1 : -1; }
+      else this.x = clamp(this.x + dir * 320, 160, VW - 160);
+      spawnRing(this.x, this.y - this.bodyH * 0.5, '150,90,255', 12, 150, 0.35);
+      this.vx = 0; SFX.play('dash');
+      return true;
+    }
     this.state = 'dash';
     this.setMove('mobility');
     this.dashDir = dir;
@@ -986,6 +1009,8 @@ class Fighter {
           a.fired = true;
           if (a.data.meteor) match.spawnMeteor(this);
           else if (a.data.proj === 'fox') match.spawnFox(this);
+          else if (a.data.proj === 'orbBlue') match.spawnOrb(this, 'blue');
+          else if (a.data.proj === 'orbPurple') match.spawnOrb(this, 'purple');
           else if (this.projType === 'rock') match.spawnRock(this);
           else if (this.projType === 'dumbbell') match.spawnDumbbell(this);
           else if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
@@ -1673,6 +1698,57 @@ class FoxShot {
 /* ---------- حجر داكي (بروجيكتايل بقوس) ---------- */
 const THROW_KINDS = ['rock', 'chair', 'trashcan', 'human'];
 const THROW_SIZE = { rock: 78, chair: 104, trashcan: 96, human: 184 };
+class Orb {
+  constructor(owner, color) {
+    this.owner = owner;
+    this.color = color || 'blue';
+    this.facing = owner.facing;
+    this.x = owner.x + owner.facing * 70;
+    this.y = owner.y - owner.bodyH * 0.72;
+    this.vx = owner.facing * 720;
+    this.t = 0; this.dead = false; this.hit = false;
+    this.rgb = this.color === 'purple' ? '178,110,255' : '90,180,255';
+    SFX.play(this.color === 'purple' ? 'special2' : 'special1');
+  }
+  update(dt, opp, match) {
+    this.t += dt;
+    this.x += this.vx * dt;
+    if (Math.random() < 0.7) FX.parts.push({ x: this.x, y: this.y + rnd(-10, 10), vx: rnd(-40, 40), vy: rnd(-40, 40), life: rnd(0.12, 0.28), max: 0.28, r: rnd(2, 5), c: 'rgba(' + this.rgb + ',' });
+    if (!this.hit && opp) {
+      const box = { x: this.x - 34, y: this.y - 34, w: 68, h: 68 };
+      if (rectHit(box, opp.hurtbox())) {
+        this.hit = true;
+        const facingThem = (opp.facing > 0 && this.x > opp.x) || (opp.facing < 0 && this.x < opp.x);
+        const didBlock = opp.blocking && opp.onGround && facingThem;
+        const dmg = this.color === 'purple' ? 15 : 13;
+        const dealt = opp.takeHit({ dmg, hitstun: 0.45, knock: 320, launch: 150, meter: 0 }, this.owner, didBlock);
+        this.owner.meter = clamp(this.owner.meter + 10, 0, 100);
+        const b = { x: this.x - 40, y: this.y - 40, w: 80, h: 80 };
+        if (!didBlock) { this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg }, dealt, b, true); }
+        else match.onBlock(this.owner, opp, b);
+        spawnSparks(this.x, this.y, this.facing, 14, this.rgb);
+        spawnRing(this.x, this.y, this.rgb, 10, 110, 0.3);
+        this.dead = true;
+      }
+    }
+    if (this.x < -80 || this.x > VW + 80) this.dead = true;
+  }
+  draw(ctx) {
+    const pulse = 1 + Math.sin(this.t * 22) * 0.12;
+    const r = 26 * pulse;
+    ctx.save();
+    const g = ctx.createRadialGradient(this.x, this.y, 2, this.x, this.y, r * 2.1);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.35, 'rgba(' + this.rgb + ',0.90)');
+    g.addColorStop(1, 'rgba(' + this.rgb + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(this.x, this.y, r * 2.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath(); ctx.arc(this.x, this.y, r * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
 class Rock {
   constructor(owner, kind) {
     this.owner = owner;
@@ -2077,6 +2153,7 @@ class Match {
   spawnCode(f) { this.cats.push(new CodeShot(f)); }
   spawnRock(f) { this.cats.push(new Rock(f, THROW_KINDS[Math.floor(Math.random() * THROW_KINDS.length)])); }
   spawnDumbbell(f) { this.cats.push(new Dumbbell(f)); }
+  spawnOrb(f, color) { this.cats.push(new Orb(f, color)); }
   spawnMeteor(f) {
     const opp = f === this.p1 ? this.p2 : this.p1;
     this.cats.push(new Meteor(f, clamp(opp.x, 90, VW - 90)));
@@ -2085,6 +2162,7 @@ class Match {
   /* مشاهد التميت: عربية فوكس و مراية أحمد */
   startScene(attacker, kind) {
     const opp = attacker === this.p1 ? this.p2 : this.p1;
+    if (kind === 'domain') { this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: 2.2, hit: false }); return; }
     if (!PROPS.ready || !kind) return;
     if (kind === 'truck' && !PROPS.truckRam.length) return;
     if (kind === 'mirror' && !PROPS.mirror.length) return;
@@ -2120,6 +2198,19 @@ class Match {
             this.shake = 22; this.shakeT = 0.3;
             spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 26, '255,170,80');
             spawnRing(o.x, o.y - o.bodyH * 0.5, '255,170,80', 12, 190, 0.4);
+          }
+        }
+      } else if (sc.kind === 'domain') {
+        if (!sc.hit && k >= 0.52) {
+          sc.hit = true;
+          const f = sc.owner, o = sc.target;
+          if (o && o.state !== 'ko') {
+            o.takeHit({ dmg: ATK.ultimateDomain.dmg, hitstun: 1.10, knock: 220, launch: 360, meter: 0, ult: true }, f, false);
+            f.meter = clamp(f.meter + 8, 0, 100);
+            o.setCar(0.36); o.setDown(1.60);
+            this.shake = 26; this.shakeT = 0.35;
+            spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 30, '190,120,255');
+            spawnRing(o.x, o.y - o.bodyH * 0.5, '190,120,255', 14, 320, 0.5);
           }
         }
       } else if (sc.kind === 'mirror') {
@@ -2166,7 +2257,29 @@ class Match {
   drawScenes(ctx, front) {
     for (const sc of this.scenes) {
       const k = sc.t / sc.dur;
-      if (sc.kind === 'truck') {
+      if (sc.kind === 'domain') {
+        if (!front) continue;
+        const a1 = k < 0.2 ? k / 0.2 : (k > 0.85 ? clamp((1 - k) / 0.15, 0, 1) : 1);
+        const r = 160 + 620 * Math.min(1, k / 0.5);
+        ctx.save();
+        ctx.fillStyle = 'rgba(18,4,32,' + (0.55 * a1) + ')';
+        ctx.fillRect(0, 0, VW, VH);
+        const g = ctx.createRadialGradient(VW / 2, VH / 2, r * 0.12, VW / 2, VH / 2, r);
+        g.addColorStop(0, 'rgba(165,95,255,' + (0.46 * a1) + ')');
+        g.addColorStop(0.55, 'rgba(95,30,190,' + (0.32 * a1) + ')');
+        g.addColorStop(1, 'rgba(20,4,40,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+        ctx.strokeStyle = 'rgba(215,170,255,' + (0.5 * a1) + ')';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 10; i++) {
+          const ang = i * Math.PI / 5 + k * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(VW / 2 + Math.cos(ang) * r * 0.18, VH / 2 + Math.sin(ang) * r * 0.18);
+          ctx.lineTo(VW / 2 + Math.cos(ang) * r, VH / 2 + Math.sin(ang) * r);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (sc.kind === 'truck') {
         if (!front) continue;
         const f = sc.owner, o = sc.target;
         const fi = k < 0.24 ? 0 : (k < 0.45 ? 1 : (k < 0.62 ? 2 : 3));   // جاي / جاي / خبطة / عدّى
