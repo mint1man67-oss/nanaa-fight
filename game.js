@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v64';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v65';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -973,7 +973,7 @@ class Fighter {
         return dmg;                                        // الضرر بيمشي، لكن الحركة بتكمل
       }
     }
-    if ((a.heavy || a.ult) && this.dmgVoiceCD <= 0) { this.dmgVoiceCD = 0.8; SFX.play('voice-' + this.id + '-dmg', { gain: 0.6 }); }
+    if ((a.heavy || a.ult) && this.dmgVoiceCD <= 0) { this.dmgVoiceCD = 0.8; SFX.playIf('voice-' + this.id + '-dmg', { gain: 0.6 }); }   // لو الشخصية مالها ملف، مفيش نغمة غريبة
     this.hitstun = a.hitstun;
     this.say('hurt', 0.6, 1.2, 0.9);          // صوته لما ياخد ضربة (كولداون ١.٢ ثانية)
     this.queued.length = 0;                                // مفيش بافر بيطلع بعد الضربة
@@ -3605,7 +3605,7 @@ function markHover() {
 
 function pickChar(id) {
   SFX.play('select');
-  SFX.play('voice-' + id + '-select');      // صوت الشخصية لما تختارها
+  SFX.playIf('voice-' + id + '-select');    // صوت الشخصية لما تختارها (لو ليها ملف)
   UI.hover = id;
   if (UI.picks[0] && UI.picks[1]) { UI.picks = [null, null]; UI.turn = 0; }
   UI.picks[UI.turn] = id;
