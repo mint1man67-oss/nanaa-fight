@@ -314,5 +314,13 @@
   "assets/audio/voices/mazen-ult.mp3",
   "assets/audio/voices/voice-mazen-ult-v2.mp3",
   "assets/audio/voices/voice-mazen-ult-v3.mp3"
- ]
+ ],
+ "voice-abdelrahman-intro": "assets/audio/voices/abdelrahman-intro.mp3",
+ "voice-abdelrahman-punch": "assets/audio/voices/abdelrahman-punch.mp3",
+ "voice-abdelrahman-kick": "assets/audio/voices/abdelrahman-kick.mp3",
+ "voice-abdelrahman-charge": "assets/audio/voices/abdelrahman-charge.mp3",
+ "voice-abdelrahman-ult": "assets/audio/voices/abdelrahman-ult.mp3",
+ "voice-abdelrahman-win": "assets/audio/voices/abdelrahman-win.mp3",
+ "voice-abdelrahman-hurt": "assets/audio/voices/abdelrahman-hurt.mp3",
+ "voice-abdelrahman-lose": "assets/audio/voices/abdelrahman-lose.mp3"
 }

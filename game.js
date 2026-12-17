@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v63';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v64';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -118,6 +118,14 @@ const SFX = {
     if (opt.rate) src.playbackRate.value = opt.rate;
     src.connect(g).connect(this.master);
     src.start();
+    if (opt.dur && opt.dur > 0) {           // كلام طويل بيتقص بهدوء بدل ما يتداخل مع اللي بعده
+      const t0 = ctx.currentTime, stopAt = t0 + opt.dur;
+      try {
+        g.gain.setValueAtTime(g.gain.value, Math.max(t0, stopAt - 0.07));
+        g.gain.linearRampToValueAtTime(0.0001, stopAt);
+        src.stop(stopAt);
+      } catch (e) {}
+    }
   },
 
   // الأصوات المحجوزة اللي وصلت دلوقتي
@@ -164,6 +172,18 @@ const SFX = {
       return;
     }
     this.synth(name, opt);
+  },
+
+  /* هل فيه ملف صوت مسجل بالاسم ده؟ (حتى لو لسه بيتحمّل) — عشان منشغّلش نغمة مصنوعة مكان كلام مش موجود */
+  has(name) {
+    if (this.sets && this.sets[name]) return true;
+    if (this.buffers && this.buffers[name]) return true;
+    return !!(this.manifest && Object.prototype.hasOwnProperty.call(this.manifest, name));
+  },
+  playIf(name, opt) {
+    if (!this.has(name)) return false;
+    this.play(name, opt);
+    return true;
   },
 
   /* اختيار النسخة: عشوائي، بس مش نفس النسخة اللي اشتغلت قبلها على طول */
@@ -690,6 +710,18 @@ class Fighter {
     return m.frame_ms.length - 1;
   }
 
+  /* كلام الشخصية: مرة واحدة كل كولداون، و بس لو فيه ملف صوت فعلاً */
+  say(slot, gain = 0.55, cd = 0.4, dur = 0) {
+    this._sayT = this._sayT || {};
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    if (this._sayT[slot] && now - this._sayT[slot] < cd * 1000) return false;
+    const opt = { gain: gain };
+    if (dur) opt.dur = dur;
+    const ok = SFX.playIf('voice-' + this.id + '-' + slot, opt);
+    if (ok) this._sayT[slot] = now;
+    return ok;
+  }
+
   /* ---------- رسم ---------- */
   setDown(t) { if (this.frames && this.frames.down) { this.downT = t; this.vx = 0; } }
   // متخبوط من عربية فوكس: فريمين hitcar قبل ما يقع على الأرض
@@ -870,7 +902,10 @@ class Fighter {
     this.transFlashed = false;
     this.vx = 0;
     SFX.play(a.sfx);
-    if (a.ult) SFX.play('voice-' + this.id + '-ult', { gain: 0.45 });   // صرخة الالتميت (واطية)
+    if (a.ult) {
+      // صوت التميت: شحن في الأول، و الصرخة الكبيرة وقت الإطلاق (شوف updateScenes)
+      if (!this.say('charge', 0.55, 0.2)) SFX.play('voice-' + this.id + '-ult', { gain: 0.45 });
+    }
     if (a.ult && this.id === 'ziad-mohamed') this.dragonCharge = (this.moveLen || 1.1) * 0.36;   // وقفة تنين: رجوع لورا
     if (a.ult && match) {
       if (this.id === 'fox') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.9, kind: 'truck' };   // العربية بعد الحركة، مش معاها
@@ -940,6 +975,7 @@ class Fighter {
     }
     if ((a.heavy || a.ult) && this.dmgVoiceCD <= 0) { this.dmgVoiceCD = 0.8; SFX.play('voice-' + this.id + '-dmg', { gain: 0.6 }); }
     this.hitstun = a.hitstun;
+    this.say('hurt', 0.6, 1.2, 0.9);          // صوته لما ياخد ضربة (كولداون ١.٢ ثانية)
     this.queued.length = 0;                                // مفيش بافر بيطلع بعد الضربة
     this.state = 'hit';
     this.setMove((this.frames && this.frames.hurt) ? 'hurt' : (this.moves.hurt ? 'hurt' : 'idle'));   // صف استقبال الضربة
@@ -953,6 +989,7 @@ class Fighter {
   die() {
     this.dead = true;
     this.state = 'ko';
+    this.say('lose', 0.7, 1.5);
     this.setMove('death');
     this.vx = 0;
     this.vy = 0;
@@ -1040,6 +1077,12 @@ class Fighter {
           else if (this.projType === 'rock') match.spawnRock(this);
           else if (this.projType === 'dumbbell') match.spawnDumbbell(this);
           else if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
+        }
+        // صوت الضربة على أول فريم فعّال (مرة واحدة لكل ضربة)
+        if (!a.voiced && p >= a.data.win[0]) {
+          a.voiced = true;
+          const vslot = a.name === 'punch3' ? 'kick' : ((a.name === 'punch1' || a.name === 'punch2') ? 'punch' : null);
+          if (vslot) this.say(vslot, 0.5, 0.35, vslot === 'punch' ? 0.75 : 0.8);
         }
         const truckUlt = a.data.ult && (this.id === 'fox' || this.id === 'mazen');   // فوكس: العربية، مازن: المشاية — الضرر منهم بس
         if (!a.data.projectile && !truckUlt && !a.hit && p >= a.data.win[0] && p <= a.data.win[1]) {
@@ -2358,6 +2401,7 @@ class Match {
         if (!sc.hit && k >= 0.66) {
           sc.hit = true;
           const f = sc.owner, o = sc.target;
+          if (f) f.say('ult', 0.8, 0.2);      // الصرخة الكبيرة مع الإطلاق
           if (o && o.state !== 'ko') {
             o.takeHit({ dmg: ATK.ultimateDomain.dmg, hitstun: 1.20, knock: 300, launch: 420, meter: 0, ult: true }, f, false);
             f.meter = clamp(f.meter + 8, 0, 100);
@@ -2551,6 +2595,7 @@ class Match {
         if (!sc.hit && k >= 0.66) {
           sc.hit = true;
           const f = sc.owner, o = sc.target;
+          if (f) f.say('ult', 0.8, 0.2);      // الصرخة الكبيرة مع الإطلاق
           if (o && o.state !== 'ko') {
             o.takeHit({ dmg: ATK.ultimateDomain.dmg, hitstun: 1.20, knock: 300, launch: 420, meter: 0, ult: true }, f, false);
             f.meter = clamp(f.meter + 8, 0, 100);
@@ -3670,6 +3715,7 @@ function startPreviewAnim(id) {
   pvT = 0;
   let last = performance.now();
   const step = (now) => {
+    try {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     pvT += dt;
     const W = cv.width, H = cv.height;
@@ -3694,8 +3740,10 @@ function startPreviewAnim(id) {
     const fs = framesFor(id);
     const setF = fs && fs.idle;   // فريمات الشخصية نفسها (أو فريمات السكن المختار)
     if (setF && setF.frames.length) {
+      // الفريمات المستقلة عندها fps مش frame_ms — قبل كده كان بيكسر الرسم و الكادر يفضل فاضي
+      const fms = setF.frame_ms || setF.frames.map(() => 1000 / (setF.fps || 6));
       let acc2 = 0, i2 = 0;
-      for (let i = 0; i < setF.frame_ms.length; i++) { acc2 += setF.frame_ms[i] / 1000; if (tt < acc2) { i2 = i; break; } i2 = i; }
+      for (let i = 0; i < fms.length; i++) { acc2 += fms[i] / 1000; if (tt < acc2) { i2 = i; break; } i2 = i; }
       const fr = setF.frames[Math.min(i2, setF.frames.length - 1)];
       const s = (H * 0.92) / fr.ay;
       ctx.drawImage(fr.img, -fr.ax * s, -fr.ay * s, fr.w * s, fr.h * s);
@@ -3711,6 +3759,7 @@ function startPreviewAnim(id) {
       }
     }
     ctx.restore();
+    } catch (e) { console.warn('[preview]', e && e.message); }
     previewRAF = requestAnimationFrame(step);
   };
   previewRAF = requestAnimationFrame(step);
