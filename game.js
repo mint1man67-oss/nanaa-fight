@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v65';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v66';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -3745,8 +3745,19 @@ function startPreviewAnim(id) {
       let acc2 = 0, i2 = 0;
       for (let i = 0; i < fms.length; i++) { acc2 += fms[i] / 1000; if (tt < acc2) { i2 = i; break; } i2 = i; }
       const fr = setF.frames[Math.min(i2, setF.frames.length - 1)];
-      const s = (H * 0.92) / fr.ay;
-      ctx.drawImage(fr.img, -fr.ax * s, -fr.ay * s, fr.w * s, fr.h * s);
+      const okImg = fr && fr.img && fr.img.complete && fr.img.naturalWidth > 0;
+      if (okImg) {
+        const ay = fr.ay || 816;
+        const s = (H * 0.92) / ay;
+        ctx.drawImage(fr.img, -fr.ax * s, -ay * s, fr.w * s, fr.h * s);
+      } else {
+        // الفريمات لسه بتتحمّل (موبايل بطيء): نعرض البورتريه بدل ما الكادر يفضل فاضي
+        const pi = pvPortrait(def.selPortrait || def.portrait);
+        if (pi && pi.complete && pi.naturalWidth) {
+          const s2 = Math.min((H * 0.94) / pi.naturalHeight, (W * 0.92) / pi.naturalWidth);
+          ctx.drawImage(pi, -pi.naturalWidth * s2 / 2, -pi.naturalHeight * s2, pi.naturalWidth * s2, pi.naturalHeight * s2);
+        }
+      }
     } else if (img && isSheetImg(img)) {
       const sc = (H * 0.80) / (def.h);
       ctx.drawImage(img, idx * 256, m.row * 256, 256, 256, (-128 + dx) * sc, -252 * sc, 256 * sc, 256 * sc);
