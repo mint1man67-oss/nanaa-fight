@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v61';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v62';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -761,8 +761,13 @@ class Fighter {
         return;
       }
     }
-    const m = this.moves[this.move];
-    if (!m) return;
+    let m = this.moves[this.move];
+    if (!m) {
+      // حركة بفريمات بس (زي الوقفة واستقبال الضربة): مفيش صف في جدول الحركات
+      const own = this.frames && this.frames[this.move];
+      if (!own) return;
+      m = { row: 0, dur: 1000 / (own.fps || 6), dx: null };
+    }
     const idx = this.frameIndex();
     const dx = (m.dx && m.dx[idx]) || 0;
     ctx.save();
