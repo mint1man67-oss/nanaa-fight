@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v50';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v59';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -328,11 +328,12 @@ function portraitImg(def) {                    // بورتريه الشخصية 
   if (!def) return null;
   const src = def.portrait || def.selPortrait;
   if (!src) return null;
-  let im = PORTRAIT_IMGS[src];
+  const vsrc = src + (src.indexOf('?') >= 0 ? '&' : '?') + 'v=' + BUILD;
+  let im = PORTRAIT_IMGS[vsrc];
   if (!im) {
     im = new Image();
     im.decoding = 'async';
-    im.src = src;
+    im.src = vsrc;
     PORTRAIT_IMGS[src] = im;
   }
   return (im.complete && im.naturalWidth) ? im : null;
@@ -1316,7 +1317,7 @@ async function loadFrameSets() {
       const job = ((async () => {
         // كل فريم ممكن يكون صورة مستقلة بمقاسها وارتكازها، أو اسم ملف بسيط
         const list = m.frames || [];
-        const imgs = await Promise.all(list.map(f => loadImg(base + cid + '/' + (typeof f === 'string' ? f : f.file))));
+        const imgs = await Promise.all(list.map(f => loadImg(base + cid + '/' + (typeof f === 'string' ? f : f.file) + '?v=' + BUILD)));
         if (!imgs.length || imgs.some(i => !i)) return;      // مجموعة ناقصة: نسيب الأطلس لهذه الحركة
         const fps = m.fps || 10, loop = !!m.loop;
         const frame_ms = imgs.map(() => 1000 / fps);
@@ -1350,12 +1351,12 @@ async function loadFrameSets() {
           const firstF = ch.moves[firstMv] && ch.moves[firstMv].frames && ch.moves[firstMv].frames[0];
           if (!firstF) return;
           // فحص سريع: لو أول فريم مش موجود، السكن لسه مش متولّد — منعملش ٧٠ طلب فاشل
-          const probe = await loadImg(base + dir + '/' + (typeof firstF === 'string' ? firstF : firstF.file));
+          const probe = await loadImg(base + dir + '/' + (typeof firstF === 'string' ? firstF : firstF.file) + '?v=' + BUILD);
           if (!probe) return;
           const out = {};
           for (const [mv, m] of Object.entries(ch.moves)) {
             const list2 = m.frames || [];
-            const imgs = await Promise.all(list2.map(f => loadImg(base + dir + '/' + (typeof f === 'string' ? f : f.file))));
+            const imgs = await Promise.all(list2.map(f => loadImg(base + dir + '/' + (typeof f === 'string' ? f : f.file) + '?v=' + BUILD)));
             if (!imgs.length || imgs.some(i => !i)) continue;
             const fps = m.fps || 10, loop = !!m.loop;
             const frame_ms = imgs.map(() => 1000 / fps);
