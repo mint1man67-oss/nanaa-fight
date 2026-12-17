@@ -8370,20 +8370,6 @@
        "ay": 816,
        "w": 655,
        "h": 816
-      },
-      {
-       "file": "idle/0.webp",
-       "ax": 327,
-       "ay": 816,
-       "w": 655,
-       "h": 816
-      },
-      {
-       "file": "idle/1.webp",
-       "ax": 327,
-       "ay": 816,
-       "w": 655,
-       "h": 816
       }
      ]
     },
@@ -8530,28 +8516,28 @@
       {
        "file": "jump/0.webp",
        "ax": 327,
-       "ay": 816,
+       "ay": 760,
        "w": 655,
        "h": 816
       },
       {
        "file": "jump/1.webp",
        "ax": 327,
-       "ay": 816,
+       "ay": 760,
        "w": 655,
        "h": 816
       },
       {
        "file": "jump/2.webp",
        "ax": 327,
-       "ay": 816,
+       "ay": 760,
        "w": 655,
        "h": 816
       },
       {
        "file": "jump/3.webp",
        "ax": 327,
-       "ay": 816,
+       "ay": 760,
        "w": 655,
        "h": 816
       }
@@ -8570,13 +8556,6 @@
       },
       {
        "file": "special1/1.webp",
-       "ax": 327,
-       "ay": 816,
-       "w": 655,
-       "h": 816
-      },
-      {
-       "file": "special1/2.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
@@ -8601,13 +8580,6 @@
        "ay": 816,
        "w": 655,
        "h": 816
-      },
-      {
-       "file": "special2/2.webp",
-       "ax": 327,
-       "ay": 816,
-       "w": 655,
-       "h": 816
       }
      ]
     },
@@ -8617,17 +8589,17 @@
      "frames": [
       {
        "file": "ssj/0.webp",
-       "ax": 327,
-       "ay": 816,
-       "w": 655,
-       "h": 816
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
       },
       {
        "file": "ssj/1.webp",
-       "ax": 327,
-       "ay": 816,
-       "w": 655,
-       "h": 816
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
       }
      ]
     },
@@ -8654,15 +8626,36 @@
        "ay": 816,
        "w": 655,
        "h": 816
+      },
+      {
+       "file": "down/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "down/2.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
       }
      ]
     },
     "win": {
      "fps": 10,
-     "loop": true,
+     "loop": false,
      "frames": [
       {
        "file": "win/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "win/1.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
@@ -8671,18 +8664,25 @@
      ]
     },
     "hitcar": {
-     "fps": 14,
+     "fps": 10,
      "loop": false,
      "frames": [
       {
-       "file": "hitcar/0.webp",
+       "file": "down/0.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
        "h": 816
       },
       {
-       "file": "hitcar/1.webp",
+       "file": "down/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "down/2.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
@@ -8700,6 +8700,13 @@
        "ay": 816,
        "w": 655,
        "h": 816
+      },
+      {
+       "file": "mobility/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
       }
      ]
     },
@@ -8709,6 +8716,13 @@
      "frames": [
       {
        "file": "mirror-in/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "mirror-in/1.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
@@ -8726,6 +8740,13 @@
        "ay": 816,
        "w": 655,
        "h": 816
+      },
+      {
+       "file": "mirror-out/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
       }
      ]
     },
@@ -8734,7 +8755,14 @@
      "loop": false,
      "frames": [
       {
-       "file": "idle/0.webp",
+       "file": "fatality/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "fatality/1.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
@@ -8747,7 +8775,14 @@
      "loop": false,
      "frames": [
       {
-       "file": "idle/0.webp",
+       "file": "friend/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "friend/1.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
@@ -8761,17 +8796,83 @@
      "frames": [
       {
        "file": "ssj/0.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
+      },
+      {
+       "file": "ssj/1.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
+      }
+     ]
+    },
+    "hurt": {
+     "fps": 10,
+     "loop": false,
+     "frames": [
+      {
+       "file": "hurt/0.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
        "h": 816
       },
       {
-       "file": "ssj/1.webp",
+       "file": "hurt/1.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
        "h": 816
+      }
+     ]
+    },
+    "block": {
+     "fps": 10,
+     "loop": true,
+     "frames": [
+      {
+       "file": "block/0.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      },
+      {
+       "file": "block/1.webp",
+       "ax": 327,
+       "ay": 816,
+       "w": 655,
+       "h": 816
+      }
+     ]
+    },
+    "ssj1": {
+     "fps": 10,
+     "loop": false,
+     "frames": [
+      {
+       "file": "ssj1/0.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
+      }
+     ]
+    },
+    "ssj2": {
+     "fps": 10,
+     "loop": false,
+     "frames": [
+      {
+       "file": "ssj2/0.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
       }
      ]
     }

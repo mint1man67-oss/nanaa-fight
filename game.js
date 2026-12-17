@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v59';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v60';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -923,7 +923,7 @@ class Fighter {
     this.hitstun = a.hitstun;
     this.queued.length = 0;                                // مفيش بافر بيطلع بعد الضربة
     this.state = 'hit';
-    this.setMove(this.moves.hurt ? 'hurt' : 'idle');   // صف استقبال الضربة (صف ١٣ في أطلس v2)
+    this.setMove((this.frames && this.frames.hurt) ? 'hurt' : (this.moves.hurt ? 'hurt' : 'idle'));   // صف استقبال الضربة
     this.combo = 0;
     this.vx = attacker.facing * a.knock;
     if (a.launch) { this.vy = -a.launch; this.onGround = false; }
@@ -1092,7 +1092,8 @@ class Fighter {
     if (inp.down && this.onGround) {
       this.blocking = true;
       this.state = 'block';
-      if (this.move !== 'idle') this.setMove('idle');
+      const blockMove = (this.frames && this.frames.block) ? 'block' : 'idle';
+      if (this.move !== blockMove) this.setMove(blockMove);
       this.vx = 0;
     } else {
       this.blocking = false;
