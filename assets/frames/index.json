@@ -8612,25 +8612,18 @@
      ]
     },
     "ultimate": {
-     "fps": 8,
+     "fps": 7,
      "loop": true,
      "frames": [
       {
-       "file": "ultimate/0.webp",
+       "file": "idle/0.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,
        "h": 816
       },
       {
-       "file": "ultimate/1.webp",
-       "ax": 327,
-       "ay": 816,
-       "w": 655,
-       "h": 816
-      },
-      {
-       "file": "ultimate/2.webp",
+       "file": "idle/1.webp",
        "ax": 327,
        "ay": 816,
        "w": 655,

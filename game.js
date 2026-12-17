@@ -755,23 +755,6 @@ class Fighter {
         return;
       }
     }
-    if (this.ultPose && this.frames && this.frames.ultimate) {
-      const pset = this.frames.ultimate;
-      const pn = pset.frames.length;
-      const pfr = pset.frames[pn ? (Math.floor((this.ultT || 0) * 8) % pn) : 0];
-      if (pfr) {
-        ctx.save();
-        ctx.globalAlpha *= alpha;
-        if (this.flash > 0) ctx.filter = `brightness(${1 + this.flash * 2.4}) saturate(${1 - this.flash * 0.8})`;
-        ctx.translate(this.x, this.y);
-        ctx.imageSmoothingEnabled = false;
-        ctx.scale(this.facing < 0 ? -this.k : this.k, this.k);
-        const psc = S * (pset.scale || 1) * (pset.fs || 1);
-        ctx.drawImage(pfr.img, -pfr.ax * psc, -pfr.ay * psc, pfr.w * psc, pfr.h * psc);
-        ctx.restore();
-        return;
-      }
-    }
     const m = this.moves[this.move];
     if (!m) return;
     const idx = this.frameIndex();
@@ -2351,7 +2334,6 @@ class Match {
           }
         }
       } else if (sc.kind === 'spirit') {
-        if (sc.owner) { sc.owner.ultPose = true; sc.owner.ultT = sc.t; }   // وقفة الپاور أب (شعر دهبي) طول المشهد
         if (!sc.hit && k >= 0.66) {
           sc.hit = true;
           const f = sc.owner, o = sc.target;
@@ -2403,7 +2385,7 @@ class Match {
     for (const sc of this.scenes) {
       if (sc.kind === 'mirror' && sc.t >= sc.dur - 0.02 && sc.target) { sc.target.mirrorPhase = null; sc.target.hidden = false; }
     }
-    this.scenes = this.scenes.filter(sc => { if (sc.t >= sc.dur && sc.kind === 'spirit' && sc.owner) sc.owner.ultPose = false; return sc.t < sc.dur; });
+    this.scenes = this.scenes.filter(sc => sc.t < sc.dur);
   }
   drawScenes(ctx, front) {
     for (const sc of this.scenes) {
