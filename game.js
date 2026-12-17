@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v60';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v61';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -666,7 +666,8 @@ class Fighter {
   }
 
   setMove(name, keepT = false) {
-    if (!this.moves[name]) name = 'idle';
+    // الحركة ممكن تكون من جدول الحركات أو فريمات بس (زي الوقفة والضربة)
+    if (!this.moves[name] && !(this.frames && this.frames[name])) name = 'idle';
     this.move = name;
     this.lastMoveName = name;   // لشاشة التدريب
     if (!keepT) this.mt = 0;
@@ -674,7 +675,11 @@ class Fighter {
 
   frameIndex() {
     const m = this.moves[this.move];
-    if (!m) return 0;
+    if (!m) {
+      const f = this.frames && this.frames[this.move];
+      if (!f || !f.frames.length) return 0;
+      return Math.min(f.frames.length - 1, Math.floor(this.mt / 0.18));
+    }
     const dur = m.dur / 1000;
     let t = m.loop ? (this.mt % dur) : Math.min(this.mt, dur - 0.0001);
     let acc = 0;
