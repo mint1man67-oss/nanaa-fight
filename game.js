@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v66';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v67';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -818,9 +818,10 @@ class Fighter {
     ctx.imageSmoothingEnabled = false;      // بكسل حاد بدون تبهيج
     ctx.scale(this.facing < 0 ? -this.k : this.k, this.k);
     const fm = this.frames && this.frames[dm];
-    if (fm && fm.frames[idx]) {
+    const fidx = fm ? Math.min(idx, fm.frames.length - 1) : 0;   // جدول الحركة ممكن يكون أطول من عدد الفريمات
+    if (fm && fm.frames[fidx]) {
       // فريم مستقل: كل فريم بيرسم بارتكازه الخاص (خط القدمين) وبمقاس محسوب من الطول الأصلي
-      const fr = fm.frames[idx];
+      const fr = fm.frames[fidx];
       const sc = S * (fm.scale || 1) * (fm.fs || 1);
       ctx.drawImage(fr.img, -fr.ax * sc, -fr.ay * sc, fr.w * sc, fr.h * sc);
     } else if (this.framesOnly && this.frames && this.frames.idle) {

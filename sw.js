@@ -1,5 +1,5 @@
 /* Service worker: اللعبة تتحمل كاملة بعد أول زيارة و تشتغل من غير نت */
-const CACHE = 'nanaa-fight-v66';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
+const CACHE = 'nanaa-fight-v67';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
 const ASSETS = [
 "assets/audio/intro-nanaa.mp3",
 "assets/audio/voices/ahmed-combo.mp3",
@@ -1393,6 +1393,10 @@ const ASSETS = [
 "assets/frames/abdelrahman/win/1.webp",
 "assets/portraits/abdelrahman.webp",
 "assets/portraits/select/abdelrahman.webp",
+"assets/frames/abdelrahman/special1ssj/0.webp",
+"assets/frames/abdelrahman/special1ssj/1.webp",
+"assets/frames/abdelrahman/special2ssj/0.webp",
+"assets/frames/abdelrahman/special2ssj/1.webp",
 ];
 
 self.addEventListener('install', e => {

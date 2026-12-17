@@ -8875,6 +8875,46 @@
        "h": 900
       }
      ]
+    },
+    "special1ssj": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "special1ssj/0.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
+      },
+      {
+       "file": "special1ssj/1.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
+      }
+     ]
+    },
+    "special2ssj": {
+     "fps": 14,
+     "loop": false,
+     "frames": [
+      {
+       "file": "special2ssj/0.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
+      },
+      {
+       "file": "special2ssj/1.webp",
+       "ax": 380,
+       "ay": 900,
+       "w": 760,
+       "h": 900
+      }
+     ]
     }
    },
    "framesOnly": true
