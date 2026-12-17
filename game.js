@@ -1,5 +1,5 @@
 'use strict';
-const BUILD = 'v62';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
+const BUILD = 'v63';   // رقم النشرة: يتغيّر مع كل نشر عشان الكاش يتبطل
 // رابط تحميل نسخة الأندرويد الثابت (آخر إصدار) + ملف الـAPI اللي بنتأكد بيه إن النسخة موجودة
 const APK_URL = 'https://github.com/mint1man67-oss/nanaa-fight/releases/latest/download/nanaa-fight.apk';
 const APK_API = 'https://api.github.com/repos/mint1man67-oss/nanaa-fight/releases/latest';
@@ -673,10 +673,10 @@ class Fighter {
     if (!keepT) this.mt = 0;
   }
 
-  frameIndex() {
-    const m = this.moves[this.move];
+  frameIndex(name = this.move) {
+    const m = this.moves[name];
     if (!m) {
-      const f = this.frames && this.frames[this.move];
+      const f = this.frames && this.frames[name];
       if (!f || !f.frames.length) return 0;
       return Math.min(f.frames.length - 1, Math.floor(this.mt / 0.18));
     }
@@ -761,14 +761,23 @@ class Fighter {
         return;
       }
     }
-    let m = this.moves[this.move];
+    // التميت (سبيريت بوم): ssj1 وقت الشحن و ssj2 وقت الإطلاق. فريمات بس — التوقيت و الهيت بوكس زي ما هما
+    let dm = this.move;
+    if (this.frames && match && match.scenes && match.scenes.length) {
+      for (const sc of match.scenes) {
+        if (sc.kind !== 'spirit' || sc.owner !== this || !sc.dur) continue;
+        const want = (sc.t / sc.dur) < 0.66 ? 'ssj1' : 'ssj2';
+        if (this.frames[want]) dm = want;
+      }
+    }
+    let m = this.moves[dm];
     if (!m) {
       // حركة بفريمات بس (زي الوقفة واستقبال الضربة): مفيش صف في جدول الحركات
-      const own = this.frames && this.frames[this.move];
+      const own = this.frames && this.frames[dm];
       if (!own) return;
       m = { row: 0, dur: 1000 / (own.fps || 6), dx: null };
     }
-    const idx = this.frameIndex();
+    const idx = this.frameIndex(dm);
     const dx = (m.dx && m.dx[idx]) || 0;
     ctx.save();
     ctx.globalAlpha *= alpha;
@@ -776,7 +785,7 @@ class Fighter {
     ctx.translate(this.x, this.y);
     ctx.imageSmoothingEnabled = false;      // بكسل حاد بدون تبهيج
     ctx.scale(this.facing < 0 ? -this.k : this.k, this.k);
-    const fm = this.frames && this.frames[this.move];
+    const fm = this.frames && this.frames[dm];
     if (fm && fm.frames[idx]) {
       // فريم مستقل: كل فريم بيرسم بارتكازه الخاص (خط القدمين) وبمقاس محسوب من الطول الأصلي
       const fr = fm.frames[idx];
