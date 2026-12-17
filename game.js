@@ -539,9 +539,9 @@ const ATK = {
   // داكي: الالتميت نيزك بينزل من السما على مكان الخصم (مش ضربة يد)
   ultimateMeteor: { dmg: 30, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.85, blockstun: 0.32, knock: 520, meter: 0, sfx: 'ultimate', launch: 420, ult: true, heavy: true, meteor: true, projectile: true, cd: 0.90 },
   // عبد الرحمن (قدرات غوجو): كور طاقه أزرق و بنفسجي + Domain Expansion
-  special1abdel: { dmg: 13, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.45, blockstun: 0.22, knock: 320, meter: 12, sfx: 'special1', projectile: true, proj: 'orbBlue', heavy: true, cd: 0.58 },
-  special2abdel: { dmg: 15, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.45, blockstun: 0.22, knock: 340, meter: 12, sfx: 'special2', projectile: true, proj: 'orbPurple', heavy: true, cd: 0.66 },
-  ultimateDomain: { dmg: 34, reach: 0, top: 0, bot: 0, win: [3, 9], hitstun: 1.10, blockstun: 0.40, knock: 220, meter: 0, sfx: 'ultimate', launch: 360, ult: true, heavy: true, domain: true, cd: 0.95 }
+  special1abdel: { dmg: 20, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.60, blockstun: 0.26, knock: 420, meter: 14, sfx: 'special1', projectile: true, proj: 'kame', heavy: true, cd: 0.95 },   // كاميهاميها
+  special2abdel: { dmg: 6, reach: 0, top: 0, bot: 0, win: [9, 9], hitstun: 0.28, blockstun: 0.16, knock: 150, meter: 8, sfx: 'special2', projectile: true, proj: 'kiBurst', heavy: false, cd: 0.62 },   // كي بلاست سريع
+  ultimateDomain: { dmg: 40, reach: 0, top: 0, bot: 0, win: [3, 9], hitstun: 1.20, blockstun: 0.40, knock: 300, meter: 0, sfx: 'ultimate', launch: 420, ult: true, heavy: true, spirit: true, cd: 0.95 }
 };
 
 // مين بيرمي بروجيكتايل وإيه نوعه (نعنع: قطة، ليفو: كود). أي شخصية جديدة = سطر واحد هنا
@@ -855,7 +855,7 @@ class Fighter {
     if (a.ult && match) {
       if (this.id === 'fox') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.9, kind: 'truck' };   // العربية بعد الحركة، مش معاها
       if (this.id === 'mazen') this.sceneDelay = { t: (this.moveLen || 0.36) * 0.05, kind: 'gym' };   // كابتن جيم بيظهر على طول
-      if (this.id === 'abdelrahman') this.sceneDelay = { t: (this.moveLen || 0.5) * 0.30, kind: 'domain' };   // Domain Expansion
+      if (this.id === 'abdelrahman') this.sceneDelay = { t: (this.moveLen || 0.5) * 0.30, kind: 'spirit' };   // Spirit Bomb
       else match.startScene(this, this.id === 'ahmed' ? 'mirror' : null);
     }
     return true;
@@ -866,11 +866,15 @@ class Fighter {
     if (this.id === 'abdelrahman') {          // تيليپورت: يختفي و يظهر ورا الخصم
       this.state = 'dash'; this.setMove('mobility');
       this.dashDir = dir; this.dashCD = 1.9; this.invuln = 0.30;
-      spawnRing(this.x, this.y - this.bodyH * 0.5, '150,90,255', 12, 150, 0.35);
+      spawnRing(this.x, this.y - this.bodyH * 0.5, '170,220,255', 14, 170, 0.35);
+      spawnSparks(this.x, this.y - this.bodyH * 0.5, 1, 10, '170,220,255');
+      spawnSparks(this.x, this.y - this.bodyH * 0.5, -1, 10, '170,220,255');
       const op = match ? (this === match.p1 ? match.p2 : match.p1) : null;
       if (op) { const side = op.facing > 0 ? 1 : -1; this.x = clamp(op.x + side * 120, 160, VW - 160); this.facing = op.x >= this.x ? 1 : -1; }
       else this.x = clamp(this.x + dir * 320, 160, VW - 160);
-      spawnRing(this.x, this.y - this.bodyH * 0.5, '150,90,255', 12, 150, 0.35);
+      spawnRing(this.x, this.y - this.bodyH * 0.5, '170,220,255', 14, 170, 0.35);
+      spawnSparks(this.x, this.y - this.bodyH * 0.5, 1, 10, '170,220,255');
+      spawnSparks(this.x, this.y - this.bodyH * 0.5, -1, 10, '170,220,255');
       this.vx = 0; SFX.play('dash');
       return true;
     }
@@ -1011,6 +1015,8 @@ class Fighter {
           else if (a.data.proj === 'fox') match.spawnFox(this);
           else if (a.data.proj === 'orbBlue') match.spawnOrb(this, 'blue');
           else if (a.data.proj === 'orbPurple') match.spawnOrb(this, 'purple');
+          else if (a.data.proj === 'kame') match.spawnBeam(this);
+          else if (a.data.proj === 'kiBurst') match.spawnKiBurst(this);
           else if (this.projType === 'rock') match.spawnRock(this);
           else if (this.projType === 'dumbbell') match.spawnDumbbell(this);
           else if (this.projType === 'code') match.spawnCode(this); else match.spawnCat(this);
@@ -1749,6 +1755,109 @@ class Orb {
   }
 }
 
+/* كاميهاميها: شعاع أزرق طويل من الإيدين */
+class Beam {
+  constructor(owner) {
+    this.owner = owner;
+    this.facing = owner.facing;
+    this.t = 0; this.dead = false; this.hit = false;
+    this.x0 = owner.x + owner.facing * 62;
+    this.y = owner.y - owner.bodyH * 0.72;
+    this.len = 0; this.maxLen = VW * 0.92; this.dur = 0.62;
+    this.rgb = '90,180,255';
+    SFX.play('special1');
+  }
+  update(dt, opp, match) {
+    this.t += dt;
+    this.len = this.maxLen * Math.min(1, this.t / 0.11);
+    if (Math.random() < 0.9) {
+      const px = this.x0 + this.facing * Math.random() * this.len;
+      FX.parts.push({ x: px, y: this.y + rnd(-18, 18), vx: this.facing * rnd(60, 240), vy: rnd(-70, 70), life: rnd(0.10, 0.26), max: 0.26, r: rnd(2, 6), c: 'rgba(' + this.rgb + ',' });
+    }
+    if (!this.hit && opp && this.t > 0.06) {
+      const x2 = this.x0 + this.facing * this.len;
+      const box = { x: Math.min(this.x0, x2), y: this.y - 42, w: Math.abs(x2 - this.x0), h: 84 };
+      if (rectHit(box, opp.hurtbox())) {
+        this.hit = true;
+        const facingThem = (opp.facing > 0 && this.x0 > opp.x) || (opp.facing < 0 && this.x0 < opp.x);
+        const didBlock = opp.blocking && opp.onGround && facingThem;
+        const dealt = opp.takeHit({ dmg: ATK.special1abdel.dmg, hitstun: 0.60, knock: 420, launch: 120, meter: 0 }, this.owner, didBlock);
+        this.owner.meter = clamp(this.owner.meter + 14, 0, 100);
+        const b = { x: opp.x - 50, y: opp.y - opp.bodyH, w: 100, h: opp.bodyH };
+        if (!didBlock) { this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: ATK.special1abdel.dmg }, dealt, b, true); }
+        else match.onBlock(this.owner, opp, b);
+        spawnSparks(opp.x, this.y, this.facing, 28, this.rgb);
+        spawnRing(opp.x, this.y, this.rgb, 14, 200, 0.4);
+        if (match) { match.shake = 18; match.shakeT = 0.3; }
+      }
+    }
+    if (this.t > this.dur) this.dead = true;
+  }
+  draw(ctx) {
+    const fade = this.t < 0.11 ? this.t / 0.11 : Math.max(0, 1 - (this.t - 0.11) / (this.dur - 0.11));
+    if (fade <= 0) return;
+    const h = 52 * (0.65 + 0.35 * fade);
+    const x1 = this.x0, x2 = this.x0 + this.facing * this.len;
+    ctx.save();
+    const g = ctx.createLinearGradient(x1, this.y, x2, this.y);
+    g.addColorStop(0, 'rgba(200,240,255,' + (0.95 * fade) + ')');
+    g.addColorStop(0.65, 'rgba(' + this.rgb + ',' + (0.85 * fade) + ')');
+    g.addColorStop(1, 'rgba(' + this.rgb + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x1, this.y - h); ctx.lineTo(x2, this.y - h * 0.42); ctx.lineTo(x2, this.y + h * 0.42); ctx.lineTo(x1, this.y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.92 * fade) + ')';
+    ctx.beginPath(); ctx.moveTo(x1, this.y - h * 0.30); ctx.lineTo(x2, this.y - h * 0.13); ctx.lineTo(x2, this.y + h * 0.13); ctx.lineTo(x1, this.y + h * 0.30); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(x1, this.y, h * 0.55, 0, Math.PI * 2); ctx.fillStyle = 'rgba(210,245,255,' + (0.9 * fade) + ')'; ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* كي بلاست صغير سريع */
+class KiBlast {
+  constructor(owner) {
+    this.owner = owner;
+    this.facing = owner.facing;
+    this.x = owner.x + owner.facing * 66;
+    this.y = owner.y - owner.bodyH * 0.72;
+    this.vx = owner.facing * 780;
+    this.t = 0; this.dead = false; this.hit = false;
+    this.rgb = '120,200,255';
+    SFX.play('special2');
+  }
+  update(dt, opp, match) {
+    this.t += dt;
+    this.x += this.vx * dt;
+    if (Math.random() < 0.6) FX.parts.push({ x: this.x, y: this.y + rnd(-6, 6), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(0.08, 0.18), max: 0.18, r: rnd(1, 3), c: 'rgba(' + this.rgb + ',' });
+    if (!this.hit && opp) {
+      const box = { x: this.x - 16, y: this.y - 16, w: 32, h: 32 };
+      if (rectHit(box, opp.hurtbox())) {
+        this.hit = true;
+        const facingThem = (opp.facing > 0 && this.x > opp.x) || (opp.facing < 0 && this.x < opp.x);
+        const didBlock = opp.blocking && opp.onGround && facingThem;
+        const dealt = opp.takeHit({ dmg: ATK.special2abdel.dmg, hitstun: 0.26, knock: 140, launch: 40, meter: 0 }, this.owner, didBlock);
+        this.owner.meter = clamp(this.owner.meter + 6, 0, 100);
+        const b = { x: this.x - 24, y: this.y - 24, w: 48, h: 48 };
+        if (!didBlock) { this.owner.combo = Math.min(6, this.owner.combo + 1); this.owner.comboTimer = 1.4; match.onHit(this.owner, opp, { dmg: ATK.special2abdel.dmg }, dealt, b, true); }
+        else match.onBlock(this.owner, opp, b);
+        spawnSparks(this.x, this.y, this.facing, 8, this.rgb);
+        this.dead = true;
+      }
+    }
+    if (this.x < -60 || this.x > VW + 60) this.dead = true;
+  }
+  draw(ctx) {
+    const r = 13;
+    ctx.save();
+    const g = ctx.createRadialGradient(this.x, this.y, 1, this.x, this.y, r * 2);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.4, 'rgba(' + this.rgb + ',0.85)');
+    g.addColorStop(1, 'rgba(' + this.rgb + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(this.x, this.y, r * 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
 class Rock {
   constructor(owner, kind) {
     this.owner = owner;
@@ -2154,6 +2263,16 @@ class Match {
   spawnRock(f) { this.cats.push(new Rock(f, THROW_KINDS[Math.floor(Math.random() * THROW_KINDS.length)])); }
   spawnDumbbell(f) { this.cats.push(new Dumbbell(f)); }
   spawnOrb(f, color) { this.cats.push(new Orb(f, color)); }
+  spawnBeam(f) { this.cats.push(new Beam(f)); }
+  spawnKiBurst(f) {
+    for (let i = 0; i < 4; i++) {
+      const b = new KiBlast(f);
+      b.x = f.x + f.facing * (66 + i * 30);
+      b.y = f.y - f.bodyH * 0.72 + (i % 2 ? -14 : 12);
+      b.vx = f.facing * (780 + i * 55);
+      this.cats.push(b);
+    }
+  }
   spawnMeteor(f) {
     const opp = f === this.p1 ? this.p2 : this.p1;
     this.cats.push(new Meteor(f, clamp(opp.x, 90, VW - 90)));
@@ -2163,6 +2282,7 @@ class Match {
   startScene(attacker, kind) {
     const opp = attacker === this.p1 ? this.p2 : this.p1;
     if (kind === 'domain') { this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: 2.2, hit: false }); return; }
+    if (kind === 'spirit') { this.scenes.push({ kind, owner: attacker, target: opp, t: 0, dur: 2.7, hit: false }); return; }
     if (!PROPS.ready || !kind) return;
     if (kind === 'truck' && !PROPS.truckRam.length) return;
     if (kind === 'mirror' && !PROPS.mirror.length) return;
@@ -2213,6 +2333,19 @@ class Match {
             spawnRing(o.x, o.y - o.bodyH * 0.5, '190,120,255', 14, 320, 0.5);
           }
         }
+      } else if (sc.kind === 'spirit') {
+        if (!sc.hit && k >= 0.66) {
+          sc.hit = true;
+          const f = sc.owner, o = sc.target;
+          if (o && o.state !== 'ko') {
+            o.takeHit({ dmg: ATK.ultimateDomain.dmg, hitstun: 1.20, knock: 300, launch: 420, meter: 0, ult: true }, f, false);
+            f.meter = clamp(f.meter + 8, 0, 100);
+            o.setDown(1.7);
+            this.shake = 30; this.shakeT = 0.45;
+            spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 34, '150,215,255');
+            spawnRing(o.x, o.y - o.bodyH * 0.5, '150,215,255', 16, 360, 0.6);
+          }
+        }
       } else if (sc.kind === 'mirror') {
         const o = sc.target;
         if (!o) continue;
@@ -2257,6 +2390,52 @@ class Match {
   drawScenes(ctx, front) {
     for (const sc of this.scenes) {
       const k = sc.t / sc.dur;
+      if (sc.kind === 'spirit') {
+        if (!front) continue;
+        const f = sc.owner, o = sc.target;
+        const grow = Math.min(1, k / 0.55);
+        const fadeIn = Math.min(1, k / 0.12);
+        const fadeOut = k > 0.92 ? Math.max(0, (1 - k) / 0.08) : 1;
+        const al = fadeIn * fadeOut;
+        // هالة سوبر سايان ذهبية حوالين اللاعب
+        const ax = f.x, ay = f.y - f.bodyH * 0.5, ar = f.bodyH * (0.62 + 0.06 * Math.sin(sc.t * 18));
+        const ag = ctx.createRadialGradient(ax, ay, ar * 0.25, ax, ay, ar);
+        ag.addColorStop(0, 'rgba(255,225,120,' + (0.42 * al) + ')');
+        ag.addColorStop(0.6, 'rgba(255,190,40,' + (0.26 * al) + ')');
+        ag.addColorStop(1, 'rgba(255,160,0,0)');
+        ctx.save();
+        ctx.fillStyle = ag;
+        ctx.beginPath(); ctx.ellipse(ax, ay, ar * 0.85, ar, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,235,150,' + (0.55 * al) + ')';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 9; i++) {
+          const a2 = i * Math.PI * 2 / 9 + sc.t * 5;
+          const r1 = ar * 0.55, r2 = ar * (0.95 + 0.08 * Math.sin(sc.t * 22 + i));
+          ctx.beginPath();
+          ctx.moveTo(ax + Math.cos(a2) * r1, ay + Math.sin(a2) * r1);
+          ctx.lineTo(ax + Math.cos(a2) * r2, ay + Math.sin(a2) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
+        // كورة السپيريت بومب
+        const bx = k < 0.66 ? f.x : lerp(f.x, o ? o.x : f.x + f.facing * 300, Math.min(1, (k - 0.66) / 0.22));
+        const by = k < 0.66 ? (f.y - f.bodyH - 90 - 70 * grow) : lerp(f.y - f.bodyH - 160, o ? o.y - o.bodyH * 0.5 : f.y - 200, Math.min(1, (k - 0.66) / 0.22));
+        const br = 26 + 104 * grow;
+        ctx.save();
+        const bg = ctx.createRadialGradient(bx, by, br * 0.1, bx, by, br);
+        bg.addColorStop(0, 'rgba(255,255,255,' + (0.98 * al) + ')');
+        bg.addColorStop(0.45, 'rgba(150,215,255,' + (0.92 * al) + ')');
+        bg.addColorStop(0.8, 'rgba(60,150,255,' + (0.55 * al) + ')');
+        bg.addColorStop(1, 'rgba(40,90,220,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(200,240,255,' + (0.8 * al) + ')';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(bx, by, br * 0.92, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        if (Math.random() < 0.6) FX.parts.push({ x: bx + rnd(-br, br) * 0.7, y: by + rnd(-br, br) * 0.7, vx: rnd(-40, 40), vy: rnd(-60, 20), life: rnd(0.15, 0.35), max: 0.35, r: rnd(2, 5), c: 'rgba(170,225,255,' });
+        continue;
+      }
       if (sc.kind === 'domain') {
         if (!front) continue;
         const a1 = k < 0.2 ? k / 0.2 : (k > 0.85 ? clamp((1 - k) / 0.15, 0, 1) : 1);
@@ -2346,6 +2525,19 @@ class Match {
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(im, -tw / 2, -th, tw, th);
           ctx.restore();
+        }
+      } else if (sc.kind === 'spirit') {
+        if (!sc.hit && k >= 0.66) {
+          sc.hit = true;
+          const f = sc.owner, o = sc.target;
+          if (o && o.state !== 'ko') {
+            o.takeHit({ dmg: ATK.ultimateDomain.dmg, hitstun: 1.20, knock: 300, launch: 420, meter: 0, ult: true }, f, false);
+            f.meter = clamp(f.meter + 8, 0, 100);
+            o.setDown(1.7);
+            this.shake = 30; this.shakeT = 0.45;
+            spawnSparks(o.x, o.y - o.bodyH * 0.6, f.facing, 34, '150,215,255');
+            spawnRing(o.x, o.y - o.bodyH * 0.5, '150,215,255', 16, 360, 0.6);
+          }
         }
       } else if (sc.kind === 'mirror') {
         const o = sc.target, f = sc.owner;

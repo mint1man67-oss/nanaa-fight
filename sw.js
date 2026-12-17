@@ -1,5 +1,5 @@
 /* Service worker: اللعبة تتحمل كاملة بعد أول زيارة و تشتغل من غير نت */
-const CACHE = 'nanaa-fight-v51';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
+const CACHE = 'nanaa-fight-v52';   // كل نشرة بتغيّر الرقم ده عشان الكاش القديم يتمسح
 const ASSETS = [
 "assets/audio/intro-nanaa.mp3",
 "assets/audio/voices/ahmed-combo.mp3",
